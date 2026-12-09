@@ -2,10 +2,10 @@
 :root { font-family: "Courier New", monospace; color: #26344f; }
 body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
 .pet-window { position: relative; background: #fff8e8; border: 3px solid #293858; border-radius: 13px; overflow: hidden; box-shadow: 4px 5px 0 #293858; }
-.topbar { height: 34px; background: #314b80; color: #fff; display:flex; align-items:center; justify-content:space-between; padding: 0 10px; cursor: grab; }
-.brand { font-size: 10px; font-weight: bold; letter-spacing: 1px; }
+.topbar { gap: 6px; height: 34px; background: #314b80; color: #fff; display:flex; align-items:center; justify-content:space-between; padding: 0 10px; cursor: grab; }
+.brand { font-size: 10px; font-weight: bold; letter-spacing: 1px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand span { color: #73e4f5; }
-.window-actions { display:flex; align-items:center; gap:7px; }
+.window-actions { flex:none; display:flex; align-items:center; gap:7px; }
 .window-actions button { width:18px; height:20px; padding:0; border:0; background:transparent; color:#fff; line-height:1; cursor:pointer; }
 .minimize { font-size:19px; transform:translateY(-2px); }
 .close { font-size:20px; }
@@ -48,7 +48,10 @@ footer { display:flex;justify-content:space-between;align-items:center;backgroun
 .closet-head { display:flex;align-items:center;gap:8px;font:bold 11px "Courier New";color:#314b80; }
 .closet-head span { margin-left:auto;color:#b7791f; }
 .closet-head button { border:0;background:none;font-size:20px;line-height:1;color:#314b80;cursor:pointer;padding:0 2px; }
-.closet-hint { margin:0;font-size:9px;color:#8791a6; }
+.closet-hint { margin:0;font-size:9px;color:#8791a6;min-height:22px; }
+.closet-tabs { display:flex;gap:6px; }
+.closet-tabs button { flex:1;border:2px solid #314b80;border-radius:6px;background:#fff;color:#314b80;padding:4px;font:bold 10px "Courier New";cursor:pointer; }
+.closet-tabs button.active { background:#314b80;color:#fff; }
 .closet-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:6px; }
 .closet-item { border:2px solid #314b80;border-radius:6px;background:#fff;padding:4px 2px 3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font:bold 8px "Courier New";color:#314b80;box-shadow:0 2px 0 #314b80; }
 .closet-item img { height:30px;width:auto;max-width:52px;object-fit:contain;image-rendering:pixelated; }
@@ -74,13 +77,15 @@ body.desktop-mode .stats,
 body.desktop-mode .actions,
 body.desktop-mode footer,
 body.desktop-mode .closet,
-body.desktop-mode .star-pop { display: none !important; }
+body.desktop-mode .star-pop,
+body.desktop-mode .twinkles,
+body.desktop-mode .game-hud { display: none !important; }
 body.desktop-mode .scene { width: 150px; height: 150px; background: transparent; overflow: visible; }
 body.desktop-mode .pet-wrap:hover { scale: 1.04; }
 body.desktop-mode .shadow { opacity: .28; }
 
 /* Companion selector */
-.switch-character { margin-left:auto; border:1px solid #8ba5d7; border-radius:5px; background:#263e70; color:#fff; padding:4px 6px; font:bold 8px "Courier New"; cursor:pointer; white-space:nowrap; }
+.switch-character { margin-left:auto; flex:none; border:1px solid #8ba5d7; border-radius:5px; background:#263e70; color:#fff; padding:4px 6px; font:bold 8px "Courier New"; cursor:pointer; white-space:nowrap; }
 .switch-character:hover { background:#4265a6; }
 
 
@@ -98,3 +103,43 @@ body.desktop-mode .shadow { opacity: .28; }
 
 /* Squeaks: tail-surfing squirrel with a blue bandana. */
 .pet-wrap.squeaks.jumping { animation: jump .48s ease-in-out 1; }
+
+/* Day and night */
+.scene { transition: background .8s; }
+.scene.sky-dawn { background: linear-gradient(#f9c5a8 0%, #fde6c8 75%, #f8f5d7 75%); }
+.scene.sky-dusk { background: linear-gradient(#e98a7e 0%, #f6c08f 75%, #e8dcb4 75%); }
+.scene.sky-night { background: linear-gradient(#18234a 0%, #2c3d72 75%, #8a8f9c 75%); }
+.scene.sky-night .sun { background:#f4f1d0; border-color:#c9c6a5; box-shadow: inset -7px -2px 0 #2c3d72; }
+.scene.sky-night .cloud { opacity:.25; }
+.scene.sky-dusk .sun, .scene.sky-dawn .sun { background:#ffb36b; border-color:#ffd9a8; }
+.twinkles { display:none; }
+.scene.sky-night .twinkles { display:block; }
+.twinkles i { position:absolute; width:2px; height:2px; background:#fff; animation: twinkle 2.4s ease-in-out infinite; }
+.twinkles i:nth-child(1){left:120px;top:18px}.twinkles i:nth-child(2){left:170px;top:44px;animation-delay:.6s}
+.twinkles i:nth-child(3){left:220px;top:70px;animation-delay:1.2s}.twinkles i:nth-child(4){left:140px;top:86px;animation-delay:.3s}
+.twinkles i:nth-child(5){left:30px;top:100px;animation-delay:1.7s}.twinkles i:nth-child(6){left:250px;top:110px;animation-delay:.9s}
+.twinkles i:nth-child(7){left:200px;top:24px;animation-delay:2s}
+@keyframes twinkle { 0%,100%{opacity:.25} 50%{opacity:1} }
+
+/* Wipeouts for pets without a fall drawing */
+.pet-wrap.tumbling canvas { animation: tumble .7s ease-out; }
+@keyframes tumble { 0%{rotate:0deg} 40%{rotate:-28deg;translate:-4px 2px} 100%{rotate:0deg} }
+
+/* Sound toggle */
+.window-actions .mute { width:auto; font-size:12px; opacity:.85; }
+
+/* Skate Jam */
+.game-layer { position:absolute; inset:0; z-index:1; pointer-events:none; }
+.game-item { position:absolute; left:0; bottom:4px; image-rendering:pixelated; }
+.game-item.cone { width:14px; height:18px; }
+.game-item.snack { width:22px; height:22px; object-fit:contain; animation: banana-float 1s ease-in-out infinite; }
+.game-item.knocked { opacity:.35; }
+.game-hud { position:absolute; top:10px; right:12px; z-index:3; display:flex; gap:8px; background:#fff; border:2px solid #314b80; border-radius:7px; padding:3px 7px; font:bold 10px "Courier New"; color:#314b80; }
+.game-hud[hidden] { display:none; }
+#game-lives { color:#e0457b; letter-spacing:1px; }
+.scene.game-on { cursor:pointer; }
+.scene.game-on .sun, .scene.game-on .twinkles { opacity:0; }
+.scene.game-on .ground { background: repeating-linear-gradient(90deg, #6eb5a6 0 10px, #5aa392 10px 20px); animation: ground-scroll .35s linear infinite; }
+@keyframes ground-scroll { from { background-position: 0 0; } to { background-position: -20px 0; } }
+body.playing .actions button, body.playing .switch-character { opacity:.45; pointer-events:none; }
+body.playing .pet-wrap:hover { scale:1; }

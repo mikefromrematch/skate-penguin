@@ -11,6 +11,7 @@ Steps per frame: cut the sprite out of the mockup (transparent background, or a 
 fill of the dark backdrop for the Mechanic), snap it to its pixel-art grid, and place
 it in a fixed-size frame so all frames line up on the same ground line.
 """
+import colorsys
 import json
 import os
 import subprocess
@@ -110,20 +111,35 @@ def analyze():
 # Frame picks. Numbers are blob indexes from `analyze` (see boxes.html?name=...).
 # Slots follow the app's layout:
 #   0-3 idle | 4-7 skate | 8-11 trick | 12 jump | 13 happy | 14-15 sleep
-#   16 hungry | 17 sleepy | 18 bored | 19 sad | 20 sick | 21 celebrate | 22 surprised
+#   16 hungry | 17 sleepy | 18 bored | 19 sad | 20 sick | 21 celebrate | 22 surprised | 23 fall
 # A pick may be (index, {"fit": True}) to scale that frame on its own (used for
-# a larger hero drawing). Moods a mockup has no drawing for reuse a close match.
+# a larger hero drawing), or (index, {"rect": [x0, y0, x1, y1]}) to take the
+# biggest shape inside a rectangle of the mockup when drawings touch.
+# Moods a mockup has no drawing for reuse a close match.
 # ---------------------------------------------------------------------------
 PICKS = {
     "mechanic":     [2, 3, 4, 3, 8, 9, 10, 11, 18, 15, 19, 8, 15, 22, 24, 24,
-                     23, 24, 24, 24, 24, 20, 23],
+                     23, 24, 24, 24, 24, 20, 23, 23],
     "pip":          [0, 2, 3, 2, 4, 6, 7, 8, 12, 13, 15, 16, 5, 17, 33, 33,
-                     26, 33, 28, 20, 29, 31, 19],
+                     26, 33, 28, 20, 29, 31, 19, (34, {"rect": [785, 440, 925, 512]})],
     "shredasaurus": [2, 3, 4, 5, 10, 11, 12, 13, 17, 18, 21, 20, 21, 24, 28, 28,
-                     32, 33, 34, 26, 26, 36, 25],
+                     32, 33, 34, 26, 26, 36, 25, 35],
     "squeaks":      [5, 6, 2, 3, 7, 8, 9, 10, 25, 19, 20, 21, 20, (4, {"fit": True}), 2, 2,
-                     2, 2, 3, 2, 2, (4, {"fit": True}), 20],
+                     2, 2, 3, 2, 2, (4, {"fit": True}), 20, 20],
 }
+# Board skins: (mockup, blob index, rotate). Shredasaurus's decks stand upright.
+BOARDS = {"lightning": ("pip", 50, False), "checker": ("pip", 51, False), "skull": ("pip", 52, False),
+          "camo": ("pip", 53, False), "rainbow": ("pip", 54, False),
+          "flame": ("shredasaurus", 37, True), "star": ("shredasaurus", 40, True)}
+# How to spot each pet's deck in its frames: hue range (degrees), saturation and
+# value ranges, and how far up from the bottom of the drawing to look (fraction of
+# its height). Squeaks surfs on his tail, so he has no deck.
+DECKS = {"pip": ((16, 42), (0.3, 0.7), (0.2, 0.95), 0.4),
+         "shredasaurus": ((15, 34), (0.45, 0.78), (0.2, 0.8), 0.3),
+         "mechanic": ((14, 42), (0.5, 0.82), (0.25, 1.0), 0.32)}
+# Snacks for the mini-game (mockup, blob index, size).
+SNACKS = {"acorn": ("squeaks", 1, 22)}
+
 # Accessories from the Pip mockup's Accessories row (blob index -> file name).
 ACCESSORIES = {38: "red-cap", 40: "sunglasses", 41: "headphones", 42: "crown",
                43: "beanie", 44: "wizard-hat", 45: "top-hat"}
@@ -209,25 +225,26 @@ def zzz(frame, slot):
 
 
 def build():
-    anchors, scales_out = {}, {}
+    anchors, scales_out, decks = {}, {}, {}
     for name in NAMES:
         w, h, px = load(name)
         with open(os.path.join(CACHE, name + ".json")) as f:
             boxes = json.load(f)["boxes"]
         cut = {}
         for pick in PICKS[name]:
-            idx = pick[0] if isinstance(pick, tuple) else pick
-            if idx not in cut:
-                cut[idx] = crop(px, largest_blob(px, boxes[idx]))
+            idx, opts = (pick if isinstance(pick, tuple) else (pick, {}))
+            key = (idx, tuple(opts.get("rect", ())))
+            if key not in cut:
+                cut[key] = crop(px, largest_blob(px, opts.get("rect") or boxes[idx]))
         # One scale per character (from the idle frames) keeps every pose in proportion,
         # since each mockup draws all its frames at the same size.
-        idle_hs = sorted(cut[PICKS[name][i]][2] for i in range(4))
+        idle_hs = sorted(cut[(PICKS[name][i], ())][2] for i in range(4))
         scale = TARGET_H / idle_hs[len(idle_hs) // 2]
         scales = {i: scale for i in range(len(PICKS[name]))}
         sheet = Layer(FW * len(PICKS[name]), FH)
         for slot, pick in enumerate(PICKS[name]):
             idx, opts = (pick if isinstance(pick, tuple) else (pick, {}))
-            img, iw, ih = cut[idx]
+            img, iw, ih = cut[(idx, tuple(opts.get("rect", ())))]
             s = TARGET_H / ih if opts.get("fit") else scales[slot]
             s = min(s, (FH - 2 - LIFT.get(slot, 0)) / ih, (FW - 2) / iw)
             out, ow, oh = resample(img, iw, ih, s)
@@ -243,6 +260,8 @@ def build():
                     if out[y][x][3]:
                         frame.set(ox + x, oy + y, out[y][x])
             anchors.setdefault(name, []).append(head_anchor(frame, name))
+            if name in DECKS:
+                decks.setdefault(name, []).append(deck_runs(frame, DECKS[name]))
             if slot in SLEEP_SLOTS:
                 zzz(frame, slot)
             sheet.paste(frame, dx=slot * FW)
@@ -252,10 +271,14 @@ def build():
         print("wrote", os.path.relpath(path), f"(scale {scale:.2f})")
     build_banana()
     build_accessories(scales_out["pip"])
+    build_boards()
+    build_snacks()
     path = os.path.join(HERE, "..", "..", "src", "sprite-data.js")
     with open(path, "w") as f:
         f.write("// Generated by tools/sprites/extract.py. Per frame: [head centre x, head top y, head width].\n")
         f.write("window.SPRITE_ANCHORS = " + json.dumps(anchors, separators=(",", ":")) + ";\n")
+        f.write("// Deck pixels per frame, as rows of [y, x0, x1) runs, for painting board skins.\n")
+        f.write("window.SPRITE_DECKS = " + json.dumps(decks, separators=(",", ":")) + ";\n")
     print("wrote", os.path.relpath(path))
 
 
@@ -275,6 +298,64 @@ def head_anchor(frame, name):
     top_xs = [x for (x, y) in pts if y <= top + 10]
     band = [x for (x, y) in pts if top + 8 <= y <= top + 18]
     return [round(sum(top_xs) / len(top_xs)), top, max(band) - min(band) if band else 40]
+
+
+def deck_runs(frame, spec):
+    """Rows of deck pixels in a frame, found by colour in the lower part of the drawing."""
+    (h0, h1), (s0, s1), (v0, v1), band = spec
+    ys = [y for (_, y) in frame.p]
+    top, bottom = min(ys), max(ys)
+    limit = bottom - (bottom - top) * band
+    hits = set()
+    for (x, y), (r, g, b, a) in frame.p.items():
+        if y < limit or not a:
+            continue
+        h, sat, val = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        if h0 <= h * 360 <= h1 and s0 <= sat <= s1 and v0 <= val <= v1:
+            hits.add((x, y))
+    runs = []
+    for y in sorted({y for _, y in hits}):
+        xs = sorted(x for x, yy in hits if yy == y)
+        start = xs[0]
+        for i, x in enumerate(xs):
+            last = i == len(xs) - 1
+            if last or xs[i + 1] != x + 1:
+                runs.append([y, start, x + 1])
+                if not last:
+                    start = xs[i + 1]
+    return runs
+
+
+def cut_scaled(name, idx, width=None, height=None, rotate=False):
+    """A mockup drawing as a Layer, scaled to a width or height (optionally turned on its side)."""
+    w, h, px = load(name)
+    with open(os.path.join(CACHE, name + ".json")) as f:
+        boxes = json.load(f)["boxes"]
+    img, iw, ih = crop(px, largest_blob(px, boxes[idx]))
+    if rotate:   # quarter turn clockwise
+        img = [[img[ih - 1 - x][y] for x in range(ih)] for y in range(iw)]
+        iw, ih = ih, iw
+    s = width / iw if width else height / ih
+    out, ow, oh = resample(img, iw, ih, s)
+    L = Layer(ow, oh)
+    for y in range(oh):
+        for x in range(ow):
+            if out[y][x][3]:
+                L.set(x, y, out[y][x])
+    return L
+
+
+def build_boards():
+    os.makedirs(os.path.join(OUT_DIR, "boards"), exist_ok=True)
+    for bid, (name, idx, rotate) in BOARDS.items():
+        write_png(os.path.join(OUT_DIR, "boards", bid + ".png"), cut_scaled(name, idx, width=48, rotate=rotate))
+    print("wrote", len(BOARDS), "boards")
+
+
+def build_snacks():
+    for sid, (name, idx, size) in SNACKS.items():
+        write_png(os.path.join(OUT_DIR, sid + ".png"), cut_scaled(name, idx, height=size))
+    print("wrote", len(SNACKS), "snacks")
 
 
 def build_accessories(scale):
