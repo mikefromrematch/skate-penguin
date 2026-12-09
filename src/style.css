@@ -46,13 +46,15 @@ footer { display:flex;justify-content:space-between;align-items:center;backgroun
 .closet { position:absolute;inset:34px 0 0;z-index:5;background:#fff8e8;padding:10px 12px;display:flex;flex-direction:column;gap:6px; }
 .closet[hidden] { display:none; }
 .closet-head { display:flex;align-items:center;gap:8px;font:bold 11px "Courier New";color:#314b80; }
-.closet-head span { margin-left:auto;color:#b7791f; }
+.closet-head #closet-stars { margin-left:auto;color:#b7791f; }
+.closet-head b span { color:#314b80; }
 .closet-head button { border:0;background:none;font-size:20px;line-height:1;color:#314b80;cursor:pointer;padding:0 2px; }
-.closet-hint { margin:0;font-size:9px;color:#8791a6;min-height:22px; }
+.closet-hint { margin:0;font-size:9px;color:#8791a6; }
 .closet-tabs { display:flex;gap:6px; }
-.closet-tabs button { flex:1;border:2px solid #314b80;border-radius:6px;background:#fff;color:#314b80;padding:4px;font:bold 10px "Courier New";cursor:pointer; }
+.closet-tabs button { flex:1;border:2px solid #314b80;border-radius:6px;background:#fff;color:#314b80;padding:3px 0;font-size:14px;line-height:1.2;cursor:pointer; }
 .closet-tabs button.active { background:#314b80;color:#fff; }
-.closet-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:6px; }
+.closet-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:6px;overflow-y:auto;min-height:0;flex:1;padding:2px 2px 6px;align-content:start; }
+.closet-group { grid-column:1/-1;margin:4px 0 0;font:bold 9px "Courier New";color:#8791a6; }
 .closet-item { border:2px solid #314b80;border-radius:6px;background:#fff;padding:4px 2px 3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font:bold 8px "Courier New";color:#314b80;box-shadow:0 2px 0 #314b80; }
 .closet-item img { height:30px;width:auto;max-width:52px;object-fit:contain;image-rendering:pixelated; }
 .closet-item .none { height:30px;line-height:30px;font-size:15px; }

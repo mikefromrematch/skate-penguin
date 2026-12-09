@@ -15,7 +15,8 @@ const CHARACTERS = {
   pip: {
     ...SHEET,
     name: "Pip",
-    accessoryFit: { eyes: { y: 0.7, dx: 2 } },
+    tumbles: true,
+    accessoryFit: {},
     sprite: "assets/sprites/pip.png",
     skateSpeed: 0.055,
     lines: {
@@ -29,7 +30,8 @@ const CHARACTERS = {
   shredasaurus: {
     ...SHEET,
     name: "Shredasaurus",
-    accessoryFit: { hat: { size: 0.85, dx: 3 }, eyes: { y: 0.67, dx: 8 }, ears: { size: 1.1, dx: 6 } },
+    tumbles: true,
+    accessoryFit: { ears: { size: 0.95, y: 0.55, dx: -3 }, eyes: { y: 0.5, dx: 4 } },
     sprite: "assets/sprites/shredasaurus.png",
     skateSpeed: 0.055,
     lines: {
@@ -43,7 +45,7 @@ const CHARACTERS = {
   mechanic: {
     ...SHEET,
     name: "The Mechanic",
-    accessoryFit: { eyes: { y: 0.7, size: 0.8, dx: 2 } },
+    accessoryFit: { eyes: { y: 0.52, size: 0.75, dx: 4 }, ears: { size: 0.95, y: 0.4, dx: -6 } },
     sprite: "assets/sprites/mechanic.png",
     skateSpeed: 0.026,
     alwaysSkating: true,
@@ -62,6 +64,7 @@ const CHARACTERS = {
   squeaks: {
     ...SHEET,
     name: "Squeaks",
+    tailCoversBack: true,
     accessoryFit: { hat: { dx: 3 }, eyes: { y: 0.66, size: 0.8, dx: 8 }, ears: { dx: 6 } },
     sprite: "assets/sprites/squeaks.png",
     skateSpeed: 0.038,
@@ -80,6 +83,7 @@ const CHARACTERS = {
   embers: {
     ...SHEET,
     name: "Embers",
+    tailCoversBack: true,
     accessoryFit: { eyes: { size: 0.8, dx: 3 } },
     sprite: "assets/sprites/embers.png",
     skateSpeed: 0.04,
@@ -129,19 +133,108 @@ const DRIFT_AWAY = { hunger: 0.1, happy: -0.04, energy: 0.2 };
 const MAX_AWAY_MINUTES = 3 * 24 * 60;
 
 // ---------------------------------------------------------------------------
-// Accessories (cut from the Pip mockup). One is worn at a time, per pet.
-// `fit` places it relative to the head: size is a fraction of head width,
-// y is how far below the top of the head its bottom (hats) or middle sits.
+// Wardrobe items. A pet wears one item per slot. Each item has a `place` that
+// says how it attaches to the pet in every frame (see PLACES), and an optional
+// `motion` so it moves with the pet instead of sitting frozen on top.
 // ---------------------------------------------------------------------------
-const ACCESSORIES = {
-  "red-cap": { name: "Red Cap", price: 3, slot: "hat" },
-  sunglasses: { name: "Shades", price: 5, slot: "eyes" },
-  headphones: { name: "Phones", price: 8, slot: "ears" },
-  beanie: { name: "Beanie", price: 10, slot: "hat" },
-  crown: { name: "Crown", price: 15, slot: "hat" },
-  "top-hat": { name: "Top Hat", price: 20, slot: "hat" },
-  "wizard-hat": { name: "Wizard", price: 25, slot: "hat" },
+const SLOTS = {
+  head: { label: "Hats", icon: "🎩" },
+  face: { label: "Glasses", icon: "🕶️" },
+  neck: { label: "Neck", icon: "🧣" },
+  back: { label: "Back", icon: "🎒" },
+  effect: { label: "Effects", icon: "✨" },
+  ride: { label: "Rides", icon: "🛹" },
 };
+const ITEMS = {};
+// [id, name, price, slot, place, extra]. Art: assets/sprites/items/<id>.png, cut from
+// the accessories sheet by tools/sprites/extract.py.
+for (const [id, name, price, slot, place, extra] of [
+  ["red-cap", "Red Cap", 3, "head", "hat"],
+  ["blue-cap", "Blue Cap", 3, "head", "hat"],
+  ["beanie", "Beanie", 6, "head", "hat"],
+  ["party-hat", "Party Hat", 8, "head", "hat", { fit: { size: 0.6 } }],
+  ["ninja-band", "Ninja Band", 8, "head", "band"],
+  ["cowboy", "Cowboy", 12, "head", "hat", { fit: { size: 1.25 } }],
+  ["trapper", "Trapper", 12, "head", "hat", { fit: { y: 0.45 } }],
+  ["viking", "Viking", 15, "head", "hat", { fit: { size: 1.2 } }],
+  ["crown", "Crown", 15, "head", "hat", { fit: { size: 0.85 } }],
+  ["top-hat", "Top Hat", 20, "head", "hat", { fit: { size: 0.9 } }],
+  ["wizard-hat", "Wizard", 25, "head", "hat", { fit: { size: 1.1 } }],
+  ["headphones", "Phones", 8, "head", "ears"],
+  ["headset", "Headset", 10, "head", "ears"],
+  ["flower", "Flower", 4, "head", "pin"],
+  ["holly", "Holly", 5, "head", "pin"],
+  ["sunglasses", "Shades", 5, "face", "eyes"],
+  ["shutter-shades", "Shutters", 6, "face", "eyes"],
+  ["3d-glasses", "3D Specs", 7, "face", "eyes"],
+  ["heart-glasses", "Hearts", 8, "face", "eyes"],
+  ["goggles", "Goggles", 10, "face", "eyes"],
+  ["pixel-shades", "Deal With It", 12, "face", "eyes"],
+  ["monocle", "Monocle", 14, "face", "eyes", { fit: { size: 0.4, dx: 6 } }],
+  ["bandana-red", "Red Bandana", 4, "neck", "neck"],
+  ["bandana-blue", "Blue Bandana", 4, "neck", "neck"],
+  ["bandana-green", "Green Bandana", 4, "neck", "neck"],
+  ["bandana-purple", "Purple Bandana", 4, "neck", "neck"],
+  ["bow-tie", "Bow Tie", 5, "neck", "neck", { fit: { size: 0.45, y: -0.08 } }],
+  ["scarf-stripe", "Striped Scarf", 6, "neck", "scarf", { motion: "sway" }],
+  ["scarf-blue", "Blue Scarf", 6, "neck", "scarf", { motion: "sway" }],
+  ["scarf-green", "Green Scarf", 6, "neck", "scarf", { motion: "sway" }],
+  ["scarf-purple", "Purple Scarf", 6, "neck", "scarf", { motion: "sway" }],
+  ["medal", "Gold Medal", 18, "neck", "neck", { fit: { size: 0.55, y: -0.15 } }],
+  ["pack-brown", "Backpack", 8, "back", "pack"],
+  ["pack-green", "Camping Pack", 9, "back", "pack"],
+  ["pack-star", "Star Pack", 10, "back", "pack"],
+  ["pack-medic", "Medic Pack", 10, "back", "pack"],
+  ["pack-skull", "Skull Pack", 12, "back", "pack"],
+  ["cape-red", "Red Cape", 14, "back", "cape", { motion: "sway" }],
+  ["cape-blue", "Blue Cape", 14, "back", "cape", { motion: "sway" }],
+  ["cape-purple", "Purple Cape", 14, "back", "cape", { motion: "sway" }],
+  ["cape-black", "Black Cape", 16, "back", "cape", { motion: "sway" }],
+  ["wings-angel", "Angel Wings", 20, "back", "wings", { motion: "flap" }],
+  ["wings-bat", "Bat Wings", 20, "back", "wings", { motion: "flap" }],
+  ["wings-fairy", "Fairy Wings", 24, "back", "wings", { motion: "flap" }],
+  ["wings-gold", "Gold Wings", 30, "back", "wings", { motion: "flap" }],
+  ["sparkles", "Sparkles", 12, "effect", "fx", { fx: "sparkle" }],
+  ["snow", "Snowfall", 12, "effect", "fx", { fx: "fall" }],
+  ["bubbles", "Bubbles", 12, "effect", "fx", { fx: "rise" }],
+  ["star", "Lucky Star", 15, "effect", "fx", { fx: "orbit" }],
+  ["wind", "Speed Lines", 15, "effect", "fx", { fx: "trail" }],
+  ["trail", "Sparkle Trail", 18, "effect", "fx", { fx: "trail" }],
+  ["halo", "Halo", 18, "effect", "fx", { fx: "halo" }],
+  ["fire", "On Fire", 20, "effect", "fx", { fx: "flame" }],
+  ["flame-blue", "Blue Flames", 22, "effect", "fx", { fx: "flame" }],
+  ["flame-pink", "Pink Flames", 22, "effect", "fx", { fx: "flame" }],
+  ["zap", "Lightning", 22, "effect", "fx", { fx: "zap" }],
+  ["bubble", "Bubble Shield", 25, "effect", "fx", { fx: "orb" }],
+  ["rainbow", "Rainbow", 30, "effect", "fx", { fx: "arc" }],
+  ["ride-skate", "Blue Board", 15, "ride", "ride"],
+  ["ride-log", "Log", 18, "ride", "ride"],
+  ["ride-hotdog", "Hotdog", 22, "ride", "ride"],
+  ["ride-cloud", "Cloud", 28, "ride", "ride", { motion: "float" }],
+  ["ride-hover", "Hoverboard", 32, "ride", "ride", { motion: "float" }],
+  ["ride-rocket", "Rocket", 40, "ride", "ride"],
+]) ITEMS[id] = { name, price, slot, place, src: `items/${id}.png`, ...extra };
+// How each kind of item attaches. Head items size to the head's width; body items
+// to the body's width. `layer: "back"` items are drawn behind the pet.
+//   hat:   bottom edge sits `y` head-widths below the top of the head
+//   eyes, ears: centred `y` head-widths below the top of the head
+//   neck:  top edge just under the chin
+//   pack, wings: centred on the back; cape: hangs from the shoulders
+const PLACES = {
+  hat: { basis: "head", size: 1.0, y: 0.32, dx: 0, align: "bottom" },
+  band: { basis: "head", size: 0.82, y: 0.14, dx: 0, align: "center" },
+  pin: { basis: "head", size: 0.38, y: 0.12, dx: -8, align: "center" },
+  scarf: { basis: "body", anchor: "neck", size: 0.34, y: -0.1, dx: -4, align: "top" },
+  eyes: { basis: "head", size: 0.9, y: 0.55, dx: 0, align: "center" },
+  ears: { basis: "head", size: 1.25, y: 0.5, dx: 0, align: "center" },
+  neck: { basis: "body", anchor: "neck", size: 0.75, y: -0.12, dx: 0, align: "top" },
+  pack: { basis: "back", size: 0.72, y: 0.42, dx: 0.5, align: "center", layer: "back" },
+  cape: { basis: "back", size: 0.8, y: 0.02, dx: 0.3, align: "top", layer: "back" },
+  wings: { basis: "back", size: 1.05, y: 0.15, dx: 0.45, align: "center", layer: "back" },
+  ride: { size: 1.15, y: 0.35, lift: 9 },   // replaces the board; y = how far the deck top sits into the art
+  fx: {},                                   // effects draw themselves (see drawEffect)
+};
+
 // Board skins (cut from the Pip and Shredasaurus mockups), painted onto each pet's deck.
 const BOARDS = {
   lightning: { name: "Bolt", price: 6 },
@@ -160,11 +253,6 @@ const SNACK_SPRITES = ["assets/sprites/acorn.png", "assets/sprites/banana.png"];
 const WIPEOUT_CHANCE = 1 / 7;   // chance a trick ends in a fall
 const POKES_TO_TICKLE = 5;       // clicks within 3s that make the pet jump in surprise
 
-const ACCESSORY_FIT = {
-  hat: { size: 1.0, y: 0.32, dx: 0 },
-  eyes: { size: 0.9, y: 0.55, dx: 0 },
-  ears: { size: 1.25, y: 0.5, dx: 0 },
-};
 
 // ---------------------------------------------------------------------------
 // DOM
@@ -215,7 +303,13 @@ function loadStats(characterId) {
 function loadWardrobe() {
   let saved = null;
   try { saved = JSON.parse(storage.get("pet-wardrobe") || "null"); } catch { /* ignore */ }
-  return { stars: 0, owned: [], wearing: {}, boardOn: {}, contentMinutes: 0, streak: { last: "", count: 0 }, ...saved };
+  const w = { stars: 0, owned: [], outfit: {}, boardOn: {}, contentMinutes: 0, streak: { last: "", count: 0 }, ...saved };
+  // Older saves kept one accessory per pet in `wearing`: move it into its slot.
+  for (const [pet, id] of Object.entries(w.wearing || {})) {
+    if (ITEMS[id]) (w.outfit[pet] ??= {})[ITEMS[id].slot] ??= id;
+  }
+  delete w.wearing;
+  return w;
 }
 function saveWardrobe() { storage.set("pet-wardrobe", JSON.stringify(wardrobe)); }
 
@@ -253,6 +347,25 @@ for (const [id, def] of Object.entries(CHARACTERS)) {
   img.onerror = () => console.warn(`Sprite for ${def.name} failed to load: ${def.sprite}`);
   spriteImages[id] = img;
 }
+// Pets drawn in a cap also have a bare-head sheet (cap cut away), shown while a hat is on.
+const bareImages = {};
+for (const id of Object.keys(window.SPRITE_BARE_ANCHORS || {})) {
+  const img = new Image();
+  img.src = CHARACTERS[id].sprite.replace(".png", "-bare.png");
+  bareImages[id] = img;
+}
+// Only items that sit on top of the head replace a drawn-on cap.
+const CAP_REPLACING = new Set(["hat", "band"]);
+function hatOn(id = characterId) {
+  const hat = ITEMS[outfit(id).head];
+  return !!hat && CAP_REPLACING.has(hat.place) && !!bareImages[id]?.naturalWidth;
+}
+// Hats measure from the bare head; glasses, phones and the rest from the usual one
+// (eyes and ears don't move when the cap comes off).
+function headAnchor(frame, place) {
+  const bare = CAP_REPLACING.has(place) && hatOn() && window.SPRITE_BARE_ANCHORS?.[characterId];
+  return (bare || window.SPRITE_ANCHORS?.[characterId])?.[frame];
+}
 const boardImages = {};
 for (const id of Object.keys(BOARDS)) {
   const img = new Image();
@@ -264,12 +377,13 @@ const skinnedSheets = {};
 // The pet's sprite sheet with its board skin painted on (built once per pet and skin).
 // Uses only drawImage, so it also works where reading pixels back is blocked.
 function sheetFor(id) {
-  const base = spriteImages[id];
+  const bare = hatOn(id);
+  const base = bare ? bareImages[id] : spriteImages[id];
   const board = wardrobe.boardOn[id];
   const decks = window.SPRITE_DECKS?.[id];
   const tex = boardImages[board];
   if (!board || !decks || !tex || !tex.complete || !tex.naturalWidth || !base.complete || !base.naturalWidth) return base;
-  const key = id + "|" + board;
+  const key = id + "|" + board + (bare ? "|bare" : "");
   if (!skinnedSheets[key]) skinnedSheets[key] = paintBoard(base, tex, decks);
   return skinnedSheets[key];
 }
@@ -303,11 +417,31 @@ function paintBoard(base, tex, decks) {
   return sheet;
 }
 
-const accessoryImages = {};
-for (const id of Object.keys(ACCESSORIES)) {
+const itemImages = {};
+for (const [id, item] of Object.entries(ITEMS)) {
   const img = new Image();
-  img.src = `assets/sprites/accessories/${id}.png`;
-  accessoryImages[id] = img;
+  img.src = "assets/sprites/" + item.src;
+  itemImages[id] = img;
+}
+
+// Items are stored larger than they're drawn; shrink each once per size with
+// smoothing so edges stay clean, then reuse it.
+const scaledItems = new Map();
+function scaledItem(id, w, h) {
+  const key = `${id}|${w}|${h}`;
+  let c = scaledItems.get(key);
+  if (!c) {
+    const img = itemImages[id];
+    c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(img, 0, 0, w, h);
+    scaledItems.set(key, c);
+  }
+  return c;
 }
 
 // ---------------------------------------------------------------------------
@@ -344,24 +478,234 @@ function drawPet(now) {
   const frame = sequence[Math.floor(now / ms) % sequence.length];
   const { frameWidth: fw, frameHeight: fh } = character;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(img, frame * fw, 0, fw, fh, 0, 0, fw, fh);
-  drawAccessory(frame);
+  const worn = outfitItems();
+  const ride = worn.find((id) => ITEMS[id].place === "ride");
+  // Pets without a board stand on top of their ride, so lift everything.
+  const lift = ride && !window.SPRITE_DECKS?.[characterId] ? PLACES.ride.lift : 0;
+  ctx.save();
+  ctx.translate(0, -lift);
+  drawItems(worn, "back", frame, now);
+  drawEffects(worn, "back", frame, now);
+  if (ride) drawRide(ride, img, frame, lift);
+  else ctx.drawImage(img, frame * fw, 0, fw, fh, 0, 0, fw, fh);
+  drawItems(worn, "front", frame, now);
+  drawEffects(worn, "front", frame, now);
+  ctx.restore();
 }
 
-function drawAccessory(frame) {
-  const id = wardrobe.wearing[characterId];
-  const img = accessoryImages[id];
-  const anchor = window.SPRITE_ANCHORS?.[characterId]?.[frame];
-  if (!img || !img.complete || !img.naturalWidth || !anchor) return;
-  const [cx, top, headWidth] = anchor;
-  const slot = ACCESSORIES[id].slot;
-  const fit = { ...ACCESSORY_FIT[slot], ...character.accessoryFit?.[slot] };
-  const w = Math.round(headWidth * fit.size);
+// Swap the board for a ride: copy the frame, erase everything from the deck down in
+// the board's columns, then draw the ride tilted to match the deck.
+const rideBuffer = document.createElement("canvas");
+function drawRide(id, sheet, frame, lift) {
+  const { frameWidth: fw, frameHeight: fh } = character;
+  rideBuffer.width = fw;
+  rideBuffer.height = fh;
+  const b = rideBuffer.getContext("2d");
+  b.imageSmoothingEnabled = false;
+  b.drawImage(sheet, frame * fw, 0, fw, fh, 0, 0, fw, fh);
+  const runs = window.SPRITE_DECKS?.[characterId]?.[frame];
+  const body = window.SPRITE_BODIES?.[characterId]?.[frame];
+  const img = itemImages[id];
+  if (!img?.complete || !img.naturalWidth || !body) { ctx.drawImage(rideBuffer, 0, 0); return; }
+  const fit = { ...PLACES.ride, ...character.accessoryFit?.ride, ...ITEMS[id].fit };
+  let x0, x1, angle = 0, topY;
+  if (runs?.length) {
+    const tops = {};
+    for (const [y, a, c] of runs) for (let x = a; x < c; x++) tops[x] = Math.min(tops[x] ?? 999, y);
+    const xs = Object.keys(tops).map(Number);
+    x0 = Math.min(...xs); x1 = Math.max(...xs) + 1;
+    // Least-squares slope of the deck's top edge gives the board's tilt.
+    const n = xs.length, mx = xs.reduce((a, x) => a + x, 0) / n, my = xs.reduce((a, x) => a + tops[x], 0) / n;
+    let num = 0, den = 0;
+    for (const x of xs) { num += (x - mx) * (tops[x] - my); den += (x - mx) ** 2; }
+    angle = den ? Math.atan(num / den) : 0;
+    for (let x = x0 - 3; x < x1 + 3; x++) {
+      const top = tops[Math.max(x0, Math.min(x1 - 1, x))];
+      b.clearRect(x, top, 1, fh - top);
+    }
+    topY = my;
+  } else {
+    const [, , backX, frontX, base] = body;
+    x0 = backX - 6; x1 = frontX + 6;
+    topY = base + 1;
+  }
+  const w = Math.round((x1 - x0) * fit.size);
   const h = Math.round(img.naturalHeight * (w / img.naturalWidth));
-  const x = Math.round(cx - w / 2 + fit.dx);
-  const anchorY = top + headWidth * fit.y;
-  const y = Math.round(slot === "hat" ? anchorY - h : anchorY - h / 2);
-  ctx.drawImage(img, x, y, w, h);
+  ctx.save();
+  ctx.translate((x0 + x1) / 2, topY);
+  ctx.rotate(angle);
+  ctx.drawImage(scaledItem(id, w, h), Math.round(-w / 2), Math.round(-h * fit.y));
+  ctx.restore();
+  ctx.drawImage(rideBuffer, 0, 0);
+}
+
+// Effects: each kind has its own behaviour around the pet.
+function drawEffects(ids, layer, frame, now) {
+  for (const id of ids) {
+    const item = ITEMS[id];
+    if (item.place !== "fx") continue;
+    const behind = ["flame", "trail"].includes(item.fx);
+    if ((layer === "back") === behind) drawEffect(id, item, frame, now);
+  }
+}
+
+function drawEffect(id, item, frame, now) {
+  const img = itemImages[id];
+  const head = headAnchor(frame);
+  const body = window.SPRITE_BODIES?.[characterId]?.[frame];
+  if (!img?.complete || !img.naturalWidth || !head || !body) return;
+  const [headX, headTop, headWidth] = head;
+  const [neckX, neckY, backX, frontX, base] = body;
+  const t = now / 1000;
+  const sized = (w) => {
+    w = Math.max(4, Math.round(w));
+    return [scaledItem(id, w, Math.max(4, Math.round(img.naturalHeight * (w / img.naturalWidth)))), w];
+  };
+  const put = (canvasImg, x, y, alpha = 1) => {
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(canvasImg, Math.round(x - canvasImg.width / 2), Math.round(y - canvasImg.height / 2));
+    ctx.globalAlpha = 1;
+  };
+  const seeded = (i) => { const v = Math.sin(i * 127.1) * 43758.5; return v - Math.floor(v); };
+  switch (item.fx) {
+    case "flame": {   // flames licking up the pet's back, peeking out behind
+      const spots = [[backX + 2, neckY + 18, 0.8], [backX - 2, neckY + 2, 0.7], [backX + 6, headTop + 10, 0.6]];
+      spots.forEach(([x, y, size], i) => {
+        const flick = 0.85 + 0.15 * Math.sin(t * 13 + i * 2);
+        const [c] = sized(headWidth * size * flick);
+        put(c, x - 4, y - c.height / 2 + Math.sin(t * 9 + i) * 1.5, 0.95);
+      });
+      break;
+    }
+    case "trail": {   // streaks behind the back while moving
+      const [c] = sized(headWidth * 1.1);
+      for (let i = 0; i < 3; i++) {
+        const drift = ((t * 1.6 + i / 3) % 1);
+        put(c, backX - 6 - drift * 26, neckY + 10 + i * 9, 0.85 * (1 - drift));
+      }
+      break;
+    }
+    case "halo": {
+      const [c] = sized(headWidth * 0.75);
+      put(c, headX, headTop - 6 + Math.sin(t * 2.4) * 1.5);
+      break;
+    }
+    case "sparkle": {  // twinkles popping in and out around the head and body
+      for (let i = 0; i < 4; i++) {
+        const cycle = t * 0.8 + i * 0.25;
+        const k = Math.floor(cycle), phase = cycle - k;
+        const [c] = sized(headWidth * (0.28 + 0.14 * Math.sin(phase * Math.PI)));
+        put(c, backX - 8 + seeded(k * 4 + i) * (frontX - backX + 16), headTop + seeded(k * 7 + i) * (base - headTop), Math.sin(phase * Math.PI));
+      }
+      break;
+    }
+    case "orb": {      // the pet rides inside a big bubble
+      const [c] = sized((frontX - backX + 20) * (1.25 + 0.03 * Math.sin(t * 3)));
+      put(c, (backX + frontX) / 2, (headTop + base) / 2, 0.45);
+      break;
+    }
+    case "rise": case "fall": {   // little things drifting up (bubbles) or down (snow)
+      for (let i = 0; i < 5; i++) {
+        const p = (t * 0.35 + i / 5) % 1;
+        const [c] = sized(headWidth * (0.2 + 0.08 * seeded(i)));
+        const x = backX - 12 + seeded(i + 3) * (frontX - backX + 24) + Math.sin(t * 2 + i) * 3;
+        const y = item.fx === "rise" ? base - p * (base - headTop + 14) : headTop - 14 + p * (base - headTop + 14);
+        put(c, x, y, Math.sin(p * Math.PI));
+      }
+      break;
+    }
+    case "zap": {      // a lightning flash every couple of seconds
+      const p = (t % 2.2) / 2.2;
+      if (p < 0.12) {
+        const [c] = sized(headWidth * 0.55);
+        put(c, frontX + 4, headTop + 8, 1 - p / 0.12);
+        put(c, backX - 4, neckY + 8, 1 - p / 0.12);
+      }
+      break;
+    }
+    case "orbit": {    // a star circling the head, shrinking as it swings behind
+      const a = t * 2.4;
+      const depth = (Math.sin(a) + 1) / 2;
+      const [c] = sized(headWidth * (0.22 + 0.14 * depth));
+      put(c, headX + Math.cos(a) * headWidth * 0.7, headTop + 4 + Math.sin(a) * 5, 0.55 + 0.45 * depth);
+      break;
+    }
+    case "arc": {      // a rainbow arching over the pet
+      const [c] = sized((frontX - backX) * 1.6);
+      put(c, (backX + frontX) / 2, headTop - 2, 0.85);
+      break;
+    }
+  }
+}
+
+function outfit(id = characterId) {
+  return (wardrobe.outfit[id] ??= {});
+}
+function outfitItems() {
+  return Object.values(outfit()).filter((id) => ITEMS[id]);
+}
+
+function drawItems(ids, layer, frame, now) {
+  for (const id of ids) {
+    const item = ITEMS[id];
+    const place = PLACES[item.place];
+    if (item.place === "ride" || item.place === "fx" || !place) continue;
+    // Big-tailed pets would hide back items completely, so those go over the tail.
+    const itemLayer = place.layer === "back" && character.tailCoversBack ? "front" : place.layer || "front";
+    if (itemLayer === layer) drawItem(id, item, place, frame, now);
+  }
+}
+
+// Draws one item attached to the pet: works out the anchor for this frame, the
+// item's size, then applies its motion (sway, flap...) around that anchor.
+function drawItem(id, item, place, frame, now) {
+  const img = itemImages[id];
+  const head = headAnchor(frame, item.place);
+  const body = window.SPRITE_BODIES?.[characterId]?.[frame];
+  if (!img?.complete || !img.naturalWidth || !head || !body) return;
+  const fit = { ...place, ...character.accessoryFit?.[item.place], ...item.fit };
+  const [headX, headTop, headWidth] = head;
+  const [neckX, neckY, backX, frontX] = body;
+  const bodyWidth = Math.max(24, frontX - backX);
+  let w, px, py;
+  if (fit.basis === "head") {
+    w = headWidth * fit.size;
+    px = headX + fit.dx;
+    py = headTop + headWidth * fit.y;
+  } else if (fit.basis === "back") {
+    // Back items hang off the neck, measured in head widths: tails, scarves and arms
+    // make the body's outline too jumpy to size them by.
+    w = headWidth * fit.size;
+    px = neckX - headWidth * fit.dx;
+    py = neckY + headWidth * fit.y;
+  } else {
+    w = bodyWidth * fit.size;
+    // Neck items offset in pixels from the neck; back items by a fraction of the body.
+    px = fit.anchor === "neck" ? neckX + fit.dx : backX + bodyWidth * fit.dx;
+    py = neckY + bodyWidth * fit.y;
+  }
+  w = Math.max(4, Math.round(w));
+  const h = Math.max(4, Math.round(img.naturalHeight * (w / img.naturalWidth)));
+  const ox = -w / 2;
+  const oy = fit.align === "bottom" ? -h : fit.align === "top" ? 0 : -h / 2;
+
+  const moving = state.pose === "skate" || state.pose === "trick" || state.pose === "jump" || game.active;
+  const t = now / 1000;
+  ctx.save();
+  ctx.translate(Math.round(px), Math.round(py));
+  switch (item.motion) {
+    case "sway":    // capes and scarf tails trail behind, flapping more when moving
+      ctx.rotate((moving ? 0.22 : 0.06) + Math.sin(t * (moving ? 9 : 2.2)) * (moving ? 0.08 : 0.05));
+      break;
+    case "flap":    // wings beat
+      ctx.scale(0.78 + 0.22 * Math.abs(Math.sin(t * (moving ? 7 : 3.5))), 1);
+      break;
+    case "float":
+      ctx.translate(0, Math.sin(t * 2.6) * 1.5);
+      break;
+  }
+  ctx.drawImage(scaledItem(id, w, h), Math.round(ox), Math.round(oy));
+  ctx.restore();
 }
 
 function say(text, ms = 3200) {
@@ -835,46 +1179,65 @@ function checkStreak() {
 // ---------------------------------------------------------------------------
 // Closet
 // ---------------------------------------------------------------------------
-let closetTab = "hats";
-const CLOSET_TABS = {
-  hats: { items: ACCESSORIES, folder: "accessories", worn: "wearing", none: "Nothing" },
-  boards: { items: BOARDS, folder: "boards", worn: "boardOn", none: "Classic" },
-};
+let closetTab = "head";
+
+function renderClosetTabs() {
+  $("closet-tabs").innerHTML = Object.entries(SLOTS).map(([slot, info]) =>
+    `<button type="button" data-tab="${slot}" title="${info.label}" class="${slot === closetTab ? "active" : ""}">${info.icon}</button>`).join("");
+}
+
+function tile(kind, id, item, current, { disabled = false } = {}) {
+  const owned = wardrobe.owned.includes(id);
+  const cls = owned ? (current === id ? " wearing" : "") : wardrobe.stars >= item.price ? " affordable" : " locked";
+  const label = owned ? item.name : `★ ${item.price}`;
+  const off = disabled || (!owned && wardrobe.stars < item.price);
+  return `<button class="closet-item${cls}" data-kind="${kind}" data-id="${id}" title="${item.name}${owned ? "" : ` · ${item.price} stars`}"
+    ${off ? "disabled" : ""}><img src="assets/sprites/${item.src}" alt="">${label}</button>`;
+}
 
 function renderCloset() {
-  const tab = CLOSET_TABS[closetTab];
-  for (const button of document.querySelectorAll(".closet-tabs button")) button.classList.toggle("active", button.dataset.tab === closetTab);
-  const noBoard = closetTab === "boards" && character.noBoard;
-  $("closet-hint").textContent = noBoard ? `${character.noBoard} Boards you buy work on the others.`
-    : "Earn stars by looking after your pet, then dress them up.";
-  const current = wardrobe[tab.worn][characterId];
-  const tiles = [`<button class="closet-item${current ? "" : " wearing"}" data-id="" ${noBoard ? "disabled" : ""}>
-    <span class="none">∅</span>${tab.none}</button>`];
-  for (const [id, item] of Object.entries(tab.items)) {
-    const owned = wardrobe.owned.includes(id);
-    const cls = owned ? (current === id ? " wearing" : "") : wardrobe.stars >= item.price ? " affordable" : " locked";
-    const label = owned ? item.name : `★ ${item.price}`;
-    const disabled = (!owned && wardrobe.stars < item.price) || (noBoard && owned);
-    tiles.push(`<button class="closet-item${cls}" data-id="${id}" title="${item.name}${owned ? "" : ` · ${item.price} stars`}"
-      ${disabled ? "disabled" : ""}><img src="assets/sprites/${tab.folder}/${id}.png" alt="">${label}</button>`);
+  renderClosetTabs();
+  const slot = closetTab;
+  $("closet-title").textContent = SLOTS[slot].label.toUpperCase();
+  const current = outfit()[slot];
+  const tiles = [`<button class="closet-item${current ? "" : " wearing"}" data-kind="item" data-id=""><span class="none">∅</span>None</button>`];
+  for (const [id, item] of Object.entries(ITEMS)) if (item.slot === slot) tiles.push(tile("item", id, item, current));
+  let hint = "Earn stars by looking after your pet, then dress them up.";
+  if (slot === "ride") {
+    // Deck paint only shows on the classic board.
+    const noBoard = character.noBoard;
+    tiles.push(`<p class="closet-group">Deck paint${noBoard ? "" : current ? " (classic board only)" : ""}</p>`);
+    const skin = wardrobe.boardOn[characterId];
+    tiles.push(`<button class="closet-item${skin ? "" : " wearing"}" data-kind="skin" data-id="" ${noBoard ? "disabled" : ""}><span class="none">∅</span>Classic</button>`);
+    for (const [id, board] of Object.entries(BOARDS)) {
+      tiles.push(tile("skin", id, { ...board, src: `boards/${id}.png` }, skin, { disabled: noBoard && wardrobe.owned.includes(id) }));
+    }
+    if (noBoard) hint = `${noBoard} Deck paint you buy works on the others.`;
   }
+  $("closet-hint").textContent = hint;
   $("closet-grid").innerHTML = tiles.join("");
 }
 
-function chooseItem(id) {
-  const tab = CLOSET_TABS[closetTab];
+function chooseItem(kind, id) {
+  const catalog = kind === "skin" ? BOARDS : ITEMS;
   if (id && !wardrobe.owned.includes(id)) {
-    const item = tab.items[id];
+    const item = catalog[id];
     if (wardrobe.stars < item.price) return;
     wardrobe.stars -= item.price;
     wardrobe.owned.push(id);
-    say(closetTab === "boards" ? `A ${item.name.toLowerCase()} deck! Sick! 🛹` : `Ooh, a ${item.name.toLowerCase()}! 🤩`);
+    say(kind === "skin" ? `A ${item.name.toLowerCase()} deck! Sick! 🛹` : `Ooh, ${item.name.toLowerCase()}! 🤩`);
     setPose("celebrate", 1400);
     sound("star");
   }
-  if (!(closetTab === "boards" && character.noBoard)) {
-    if (id) wardrobe[tab.worn][characterId] = id;
-    else delete wardrobe[tab.worn][characterId];
+  if (kind === "skin") {
+    if (!character.noBoard) {
+      if (id) wardrobe.boardOn[characterId] = id;
+      else delete wardrobe.boardOn[characterId];
+    }
+  } else {
+    const slot = id ? ITEMS[id].slot : closetTab;
+    if (id) outfit()[slot] = id;
+    else delete outfit()[slot];
   }
   saveWardrobe();
   renderStars();
@@ -915,11 +1278,12 @@ $("mute").onclick = () => {
 $("closet-close").onclick = () => toggleCloset(false);
 $("closet-grid").onclick = (event) => {
   const tile = event.target.closest(".closet-item");
-  if (tile && !tile.disabled) chooseItem(tile.dataset.id);
+  if (tile && !tile.disabled) chooseItem(tile.dataset.kind, tile.dataset.id);
 };
-for (const button of document.querySelectorAll(".closet-tabs button")) {
-  button.onclick = () => { closetTab = button.dataset.tab; renderCloset(); };
-}
+$("closet-tabs").onclick = (event) => {
+  const button = event.target.closest("button[data-tab]");
+  if (button) { closetTab = button.dataset.tab; renderCloset(); }
+};
 pet.onclick = onPetClick;
 pet.onkeydown = (event) => {
   if (event.key === "Enter" || event.key === " ") {
