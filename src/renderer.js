@@ -67,7 +67,7 @@ const CHARACTERS = {
     skateSpeed: 0.038,
     alwaysSkating: true,
     tumbles: true,
-    noBoard: true,
+    noBoard: "Squeaks surfs on his tail, so there's no board to paint.",
     frameMs: { skate: 190 },
     lines: {
       hello: "Squeaks is ready to tail-surf! 🐿️",
@@ -75,6 +75,27 @@ const CHARACTERS = {
       play: "Check this out! 🛹",
       nap: "Zzz... sweet dreams",
       click: ["Tail-surf time!", "Hang ten! 🐿️", "Squeak squeak!", "Look at my tail!"],
+    },
+  },
+  embers: {
+    ...SHEET,
+    name: "Embers",
+    accessoryFit: { eyes: { size: 0.8, dx: 3 } },
+    sprite: "assets/sprites/embers.png",
+    skateSpeed: 0.04,
+    alwaysSkating: true,
+    tumbles: true,
+    noBoard: "Embers hops along on paws, so there's no board to paint.",
+    frameMs: { skate: 170 },
+    lines: {
+      hello: "Embers is fired up and ready to roll! 🔥",
+      feed: "Crunchy apple! My favourite! 🍎",
+      play: "Watch my tail spin! 🔥",
+      nap: "Curling up in my tail... zzz",
+      click: ["Hi hi hi!", "Fluffiest tail in the club! 🔥", "*happy chirp*", "Wanna race?"],
+      moods: {
+        hungry: ["Is there bamboo? Or apples? 🍎", "My tummy is rumbling...", "Snack o'clock?"],
+      },
     },
   },
 };
@@ -824,7 +845,7 @@ function renderCloset() {
   const tab = CLOSET_TABS[closetTab];
   for (const button of document.querySelectorAll(".closet-tabs button")) button.classList.toggle("active", button.dataset.tab === closetTab);
   const noBoard = closetTab === "boards" && character.noBoard;
-  $("closet-hint").textContent = noBoard ? `${character.name} surfs on his tail, so there's no board to paint. Boards you buy work on the others.`
+  $("closet-hint").textContent = noBoard ? `${character.noBoard} Boards you buy work on the others.`
     : "Earn stars by looking after your pet, then dress them up.";
   const current = wardrobe[tab.worn][characterId];
   const tiles = [`<button class="closet-item${current ? "" : " wearing"}" data-id="" ${noBoard ? "disabled" : ""}>
