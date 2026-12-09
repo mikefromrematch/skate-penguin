@@ -22,6 +22,7 @@
       </div>
       <img class="banana" id="banana" src="assets/sprites/banana.png" alt="" aria-hidden="true" hidden>
       <div class="speech" id="speech">Hey! Let's skate!</div>
+      <div class="star-pop" id="star-pop" hidden>+1 ★</div>
       <div class="ground"></div>
     </section>
     <section class="stats">
@@ -33,9 +34,16 @@
       <button id="feed"><span>🐟</span> Feed</button>
       <button id="play"><span>🛹</span> Play</button>
       <button id="nap"><span>🌙</span> Nap</button>
+      <button id="closet-button"><span>🎩</span> Closet</button>
     </nav>
-    <footer>Click Pip to interact · Drag to move</footer>
+    <footer><span id="mood">😊 Feeling great</span><span id="stars" title="Stars: earned by looking after your pet">★ 0</span></footer>
+    <section class="closet" id="closet" hidden aria-label="Closet">
+      <div class="closet-head"><b>CLOSET</b><span id="closet-stars">★ 0</span><button id="closet-close" type="button" title="Close">×</button></div>
+      <p class="closet-hint">Earn stars by looking after your pet, then dress them up.</p>
+      <div class="closet-grid" id="closet-grid"></div>
+    </section>
   </main>
+  <script src="sprite-data.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>
