@@ -1,235 +1,315 @@
-const canvas = document.getElementById("penguin");
+// ---------------------------------------------------------------------------
+// Character definitions
+// Everything that differs between companions lives here, so adding a new one
+// means adding one entry instead of editing if/else chains all over the file.
+// ---------------------------------------------------------------------------
+// All sheets are cut from the artist mockups by tools/sprites/extract.py with the same
+// layout: 16 frames of 128x120, facing right, wheels on the bottom row.
+const FRAMES = { idle: [0, 1, 2, 3], skate: [4, 5, 6, 7], trick: [8, 9, 10, 11], jump: [12], happy: [13], sleep: [14, 15] };
+const SHEET = { frameWidth: 128, frameHeight: 120, scale: 1, footRow: 119, frames: FRAMES };
+
+const CHARACTERS = {
+  pip: {
+    ...SHEET,
+    name: "Pip",
+    sprite: "assets/sprites/pip.png",
+    skateSpeed: 0.055,
+    lines: {
+      hello: "Pip is back on the board! 🐧",
+      feed: "Yum! Fish!! 🐟",
+      play: "Check this out! 🛹",
+      nap: "Zzz... sweet dreams",
+      click: ["Boop!", "What's up?", "Skate or die!", "🐧"],
+    },
+  },
+  shredasaurus: {
+    ...SHEET,
+    name: "Shredasaurus",
+    sprite: "assets/sprites/shredasaurus.png",
+    skateSpeed: 0.055,
+    lines: {
+      hello: "Shredasaurus is ready to shred! 😎",
+      feed: "Dino-sized snack!! 🐟",
+      play: "Witness the SHRED!! 🛹",
+      nap: "Even legends need a nap...",
+      click: ["Too cool. 😎", "ROAR means hello!", "Watch this trick!", "Tiny arms, BIG style."],
+    },
+  },
+  mechanic: {
+    ...SHEET,
+    name: "The Mechanic",
+    sprite: "assets/sprites/mechanic.png",
+    skateSpeed: 0.026,
+    alwaysSkating: true,
+    doesTricks: false,
+    hasBanana: true,
+    frameMs: { skate: 220 },
+    lines: {
+      hello: "The Mechanic is chasing that banana! 🍌",
+      feed: "Yum! Fish!! 🐟",
+      play: "Check this out! 🛹",
+      nap: "Zzz... sweet dreams",
+      click: ["BANANA TIME! 🍌"],
+    },
+  },
+  squeaks: {
+    ...SHEET,
+    name: "Squeaks",
+    sprite: "assets/sprites/squeaks.png",
+    skateSpeed: 0.038,
+    alwaysSkating: true,
+    frameMs: { skate: 190 },
+    lines: {
+      hello: "Squeaks is ready to tail-surf! 🐿️",
+      feed: "Yum! Fish!! 🐟",
+      play: "Check this out! 🛹",
+      nap: "Zzz... sweet dreams",
+      click: ["Tail-surf time!", "Hang ten! 🐿️", "Squeak squeak!", "Look at my tail!"],
+    },
+  },
+};
+const CHARACTER_ORDER = Object.keys(CHARACTERS);
+const DEFAULT_FRAME_MS = { idle: 480, skate: 150, trick: 170, sleep: 650 };
+const GROUND_HEIGHT = 4;
+const DEFAULT_STATS = { hunger: 20, happy: 80, energy: 90 };
+
+// ---------------------------------------------------------------------------
+// DOM
+// ---------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const canvas = $("penguin");
 const ctx = canvas.getContext("2d");
-canvas.width = 96;
-canvas.height = 144;
-ctx.imageSmoothingEnabled = false;
-const pet = document.getElementById("pet");
-const speech = document.getElementById("speech");
+const pet = $("pet");
+const speech = $("speech");
+const banana = $("banana");
 const scene = document.querySelector(".scene");
+const switchCharacterButton = $("switch-character");
+const dragHandle = $("drag-handle");
+
+// ---------------------------------------------------------------------------
+// Storage (wrapped so a blocked/full localStorage never crashes the pet)
+// ---------------------------------------------------------------------------
+const storage = {
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { /* ignore */ } },
+};
+
+function loadStats(characterId) {
+  let saved = null;
+  try {
+    // "pip-save" is the pre-multi-character save key; keep reading it so old saves aren't lost.
+    const raw = storage.get("pet-save-" + characterId) ?? (characterId === "pip" ? storage.get("pip-save") : null);
+    saved = raw ? JSON.parse(raw) : null;
+  } catch { /* corrupt save: fall back to defaults */ }
+  return { ...DEFAULT_STATS, ...saved };
+}
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+const savedCharacter = storage.get("selected-pet");
+let characterId = CHARACTER_ORDER.includes(savedCharacter) ? savedCharacter : "pip";
+let character = CHARACTERS[characterId];
+let stats = loadStats(characterId);
 let desktopMode = false;
 let desktopDirection = 1;
-const defaultStats = { hunger: 20, happy: 80, energy: 90 };
-const characterNames = { pip: "Pip", shredasaurus: "Shredasaurus", mechanic: "The Mechanic", squeaks: "Squeaks" };
-const characterOrder = ["pip", "shredasaurus", "mechanic", "squeaks"];
-const savedCharacter = localStorage.getItem("selected-pet");
-let selectedCharacter = characterOrder.includes(savedCharacter) ? savedCharacter : "pip";
-function loadStats() {
-  const key = "pet-save-" + selectedCharacter;
-  const saved = JSON.parse(localStorage.getItem(key) || (selectedCharacter === "pip" ? localStorage.getItem("pip-save") : "null") || "null");
-  return { ...defaultStats, ...(saved || {}) };
-}
-let stats = loadStats();
-const positionKey = "pip-vertical-position";
-let pipVerticalOffset = Number(localStorage.getItem(positionKey) || 0);
-pipVerticalOffset = Math.max(-24, Math.min(24, pipVerticalOffset));
-function applyPipPosition() { pet.style.top = (90 + pipVerticalOffset) + "px"; }
-function adjustPipPosition(amount) {
-  pipVerticalOffset = Math.max(-24, Math.min(24, pipVerticalOffset + amount));
-  localStorage.setItem(positionKey, String(pipVerticalOffset));
-  applyPipPosition();
-}
 
 const state = {
   pose: "idle",
   poseUntil: 0,
-  blinkUntil: 0,
-  x: Math.max(0, scene.clientWidth / 2 - 58),
+  x: 0,
   direction: 1,
   lastSkate: Date.now(),
   nextTrick: 0,
-  lastFrame: 0
+  lastFrame: 0,
 };
 
-const characterSprites = { pip: new Image(), shredasaurus: new Image(), mechanic: new Image(), squeaks: new Image() };
-characterSprites.pip.src = "../assets/pip-sprites.png";
-characterSprites.shredasaurus.src = "../assets/shredasaurus-sprites.png";
-characterSprites.mechanic.src = "../assets/mechanic-reference-sprites.webp";
-characterSprites.squeaks.src = "../assets/squeaks-spritesheet.png";
-const banana = document.getElementById("banana");
+const spriteImages = {};
+for (const [id, def] of Object.entries(CHARACTERS)) {
+  const img = new Image();
+  img.src = def.sprite;
+  img.onerror = () => console.warn(`Sprite for ${def.name} failed to load: ${def.sprite}`);
+  spriteImages[id] = img;
+}
 
-function drawPip(now) {
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+function petWidth() { return character.frameWidth * character.scale; }
+function petMaxX() { return Math.max(0, scene.clientWidth - petWidth()); }
+function centerPet() { state.x = petMaxX() / 2; }
+
+// Size the canvas and wrapper to the current character and stand it on the ground.
+function layoutCharacter() {
+  const w = petWidth();
+  const h = character.frameHeight * character.scale;
+  canvas.width = character.frameWidth;
+  canvas.height = character.frameHeight;
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  pet.style.width = w + "px";
+  pet.style.height = h + "px";
+  const emptyRowsBelowFeet = character.frameHeight - 1 - character.footRow;
+  pet.style.bottom = GROUND_HEIGHT - emptyRowsBelowFeet * character.scale + "px";
+}
+
+function currentFrames() {
+  return character.frames[state.pose] || character.frames.idle;
+}
+
+function drawPet(now) {
+  const img = spriteImages[characterId];
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const sprites = characterSprites[selectedCharacter];
-  if (!sprites.complete || !sprites.naturalWidth) return;
-  const frames = selectedCharacter === "mechanic"
-    ? { idle: [0, 1, 2, 3], skate: [4, 5], trick: [9, 10], jump: [8, 9], happy: [10], surprised: [8], sad: [11], fall: [8], sleep: [0] }
-    : selectedCharacter === "shredasaurus"
-      ? { idle: [0, 1, 2], skate: [3, 4, 5], trick: [6, 8], jump: [7], happy: [9], surprised: [10], sad: [10], fall: [10], sleep: [11] }
-      : selectedCharacter === "squeaks"
-      ? { idle: [0, 1, 2, 3], skate: state.direction > 0 ? [4, 5, 6, 7, 8, 9] : [10, 11, 12, 13, 14, 15], trick: [16, 17, 18, 19, 20], jump: [16, 17, 18, 19, 20], happy: [0, 1, 2, 3], surprised: [16, 17, 18, 19, 20], sad: [0], fall: [20], sleep: [0] }
-      : { idle: [0, 1, 2], skate: [3, 4, 5], trick: [6, 7], jump: [8], happy: [8], surprised: [9], sad: [10], fall: [10], sleep: [11] };
-  const sequence = frames[state.pose] || frames.idle;
-  const speed = state.pose === "skate" ? (selectedCharacter === "mechanic" || selectedCharacter === "squeaks" ? 260 : 135)
-    : state.pose === "trick" ? 165
-    : state.pose === "idle" ? 520 : 210;
-  const frame = sequence[Math.floor(now / speed) % sequence.length];
+  if (!img.complete || !img.naturalWidth) return;
+  const sequence = currentFrames();
+  const ms = character.frameMs?.[state.pose] ?? DEFAULT_FRAME_MS[state.pose] ?? 210;
+  const frame = sequence[Math.floor(now / ms) % sequence.length];
+  const { frameWidth: fw, frameHeight: fh } = character;
   ctx.imageSmoothingEnabled = false;
-  if (selectedCharacter === "mechanic") {
-    ctx.drawImage(sprites, frame * 32, 0, 32, 48, 0, 0, 96, 144);
-  } else if (selectedCharacter === "squeaks") {
-    ctx.drawImage(sprites, frame * 32, 0, 32, 32, -24, -30, 144, 144);
-  } else {
-    ctx.drawImage(sprites, frame * 32, 0, 32, 32, 0, 0, 96, 96);
-  }
+  ctx.drawImage(img, frame * fw, 0, fw, fh, 0, 0, fw, fh);
 }
 
-function say(text) {
+function say(text, ms = 3200) {
   speech.textContent = text;
-  speech.style.display = "block";
+  speech.hidden = false;
   clearTimeout(say.timer);
-  say.timer = setTimeout(() => speech.style.display = "none", 3200);
+  say.timer = setTimeout(() => { speech.hidden = true; }, ms);
 }
 
-function update() {
-  for (const key of Object.keys(stats)) {
+function renderStats() {
+  for (const key of Object.keys(DEFAULT_STATS)) {
     stats[key] = Math.max(0, Math.min(100, stats[key]));
-    document.getElementById(key).style.width = stats[key] + "%";
-    document.getElementById(key + "-label").textContent = Math.round(stats[key]) + "%";
+    $(key).style.width = stats[key] + "%";
+    $(key + "-label").textContent = Math.round(stats[key]) + "%";
   }
-  localStorage.setItem("pet-save-" + selectedCharacter, JSON.stringify(stats));
-  if (selectedCharacter === "pip") localStorage.setItem("pip-save", JSON.stringify(stats));
+  storage.set("pet-save-" + characterId, JSON.stringify(stats));
 }
+
+// ---------------------------------------------------------------------------
+// Poses & movement
+// ---------------------------------------------------------------------------
+function restingPose() { return character.alwaysSkating ? "skate" : "idle"; }
 
 function setPose(pose, duration = 0) {
   state.pose = pose;
   state.poseUntil = duration ? Date.now() + duration : 0;
   const isSkating = pose === "skate" || pose === "trick";
-  // In regular Pet Mode only Pip's CSS position changes inside the scene.
-  // Only Desktop Mode is allowed to animate the native Electron window.
+  // In Pet Mode the pet moves inside the scene; only Desktop Mode moves the native window.
   window.petDesktop?.setSkating(desktopMode && isSkating);
   pet.classList.toggle("sleeping", pose === "sleep");
   pet.classList.toggle("skating", isSkating);
   pet.classList.toggle("jumping", pose === "jump");
 }
 
-function animate(pose, duration = 1500) {
-  setPose(pose, duration);
-}
+function tick(now) {
+  const t = Date.now();
+  if (state.poseUntil && t > state.poseUntil) setPose(restingPose());
 
-function bounds() {
-  return Math.max(0, scene.clientWidth - 116);
-}
-
-function frame(now) {
-  const currentTime = Date.now();
-  if (state.poseUntil && currentTime > state.poseUntil) setPose(selectedCharacter === "mechanic" || selectedCharacter === "squeaks" ? "skate" : "idle");
-  if ((selectedCharacter === "mechanic" || selectedCharacter === "squeaks") && state.pose === "idle") setPose("skate");
-
-  if (state.pose === "idle" && currentTime - state.lastSkate > 10500 && stats.energy > 15) {
-    state.lastSkate = currentTime;
-    state.nextTrick = currentTime + 1450;
+  // Every ~10s, idle pets go for a short skate (if they have the energy).
+  if (state.pose === "idle" && t - state.lastSkate > 10500 && stats.energy > 15) {
+    state.lastSkate = t;
+    state.nextTrick = t + 1450;
     setPose("skate", 2900);
   }
 
-  if (state.pose === "skate" || state.pose === "trick") {
-    const elapsed = state.lastFrame ? Math.min(40, now - state.lastFrame) : 16;
-    state.x += state.direction * elapsed * (selectedCharacter === "mechanic" ? 0.026 : selectedCharacter === "squeaks" ? 0.038 : 0.055);
-    if (state.x >= bounds()) {
-      state.x = bounds();
-      state.direction = -1;
-    }
-    if (state.x <= 0) {
-      state.x = 0;
-      state.direction = 1;
-    }
-    if (selectedCharacter !== "mechanic" && state.pose === "skate" && currentTime >= state.nextTrick) {
-      state.nextTrick = currentTime + 5000;
+  const elapsed = state.lastFrame ? Math.min(40, now - state.lastFrame) : 16;
+  state.lastFrame = now;
+
+  // In Desktop Mode the whole window moves, so the pet stays put inside it.
+  if (!desktopMode && (state.pose === "skate" || state.pose === "trick")) {
+    state.x += state.direction * elapsed * character.skateSpeed;
+    const maxX = petMaxX();
+    if (state.x >= maxX) { state.x = maxX; state.direction = -1; }
+    if (state.x <= 0) { state.x = 0; state.direction = 1; }
+    if (character.doesTricks !== false && state.pose === "skate" && t >= state.nextTrick) {
+      state.nextTrick = t + 5000;
       setPose("trick", 620);
     }
   }
+  if (desktopMode) state.x = petMaxX() / 2;
 
-  if (banana) {
-    banana.hidden = selectedCharacter !== "mechanic";
-  canvas.height = selectedCharacter === "mechanic" ? 144 : 96;
-    if (!banana.hidden) {
-      const bananaX = state.x + (state.direction > 0 ? 70 : -8);
-      banana.style.left = Math.max(0, Math.min(scene.clientWidth - 25, bananaX)) + "px";
-    }
+  if (character.hasBanana && !banana.hidden) {
+    const bananaX = state.x + (state.direction > 0 ? petWidth() - 20 : -16);
+    banana.style.left = Math.max(0, Math.min(scene.clientWidth - 25, bananaX)) + "px";
   }
-  state.lastFrame = now;
+
+  const facing = desktopMode ? desktopDirection : state.direction;
   pet.style.left = state.x + "px";
-  pet.style.transform = "translateX(0) scaleX(" + (selectedCharacter === "squeaks" ? 1 : desktopMode ? desktopDirection : state.direction) + ")";
-  drawPip(now);
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-
-setInterval(() => {
-  state.blinkUntil = Date.now() + 130;
-}, 3500 + Math.random() * 2500);
-
-function handleAction(action) {
-  if (action === "feed") {
-    stats.hunger = Math.max(0, stats.hunger - 35);
-    stats.happy = Math.min(100, stats.happy + 8);
-    update();
-    say(selectedCharacter === "shredasaurus" ? "Dino-sized snack!! 🐟" : "Yum! Fish!! 🐟");
-    if (selectedCharacter !== "mechanic") animate("jump", 900);
-  }
-  if (action === "play") {
-    stats.happy = Math.min(100, stats.happy + 18);
-    stats.energy = Math.max(0, stats.energy - 12);
-    update();
-    say(selectedCharacter === "shredasaurus" ? "Witness the SHRED!! 🛹" : "Check this out! 🛹");
-    if (selectedCharacter !== "mechanic") animate("trick", 1300);
-  }
-  if (action === "nap") {
-    stats.energy = Math.min(100, stats.energy + 30);
-    stats.hunger = Math.min(100, stats.hunger + 5);
-    update();
-    say(selectedCharacter === "shredasaurus" ? "Even legends need a nap..." : "Zzz... sweet dreams");
-    animate("sleep", 2600);
-  }
+  canvas.style.transform = `scaleX(${facing})`;
+  drawPet(now);
+  requestAnimationFrame(tick);
 }
 
-
-const switchCharacterButton = document.getElementById("switch-character");
-function refreshCharacterLabel() {
-  const name = characterNames[selectedCharacter];
-  pet.classList.toggle("mechanic", selectedCharacter === "mechanic");
-  pet.classList.toggle("squeaks", selectedCharacter === "squeaks");
-  document.getElementById("brand-name").textContent = name.toUpperCase();
-  switchCharacterButton.textContent = "Switch Pet ↻";
-  const nextCharacter = characterOrder[(characterOrder.indexOf(selectedCharacter) + 1) % characterOrder.length];
-  switchCharacterButton.title = "Switch to " + characterNames[nextCharacter];
-  banana.hidden = selectedCharacter !== "mechanic";
-  pet.setAttribute("title", selectedCharacter === "mechanic" ? "Click to jump for the banana!" : "Click " + name + "!");
-}
-switchCharacterButton.onclick = () => {
-  selectedCharacter = characterOrder[(characterOrder.indexOf(selectedCharacter) + 1) % characterOrder.length];
-  localStorage.setItem("selected-pet", selectedCharacter);
-  stats = loadStats();
-  state.direction = 1;
-  state.x = Math.max(0, scene.clientWidth / 2 - 58);
-  pet.style.left = state.x + "px";
-  setPose(selectedCharacter === "mechanic" ? "skate" : "idle");
-  refreshCharacterLabel();
-  update();
-  say(selectedCharacter === "shredasaurus" ? "Shredasaurus is ready to shred! 😎" : selectedCharacter === "mechanic" ? "The Mechanic is chasing that banana! 🍌" : selectedCharacter === "squeaks" ? "Squeaks is ready to tail-surf! 🐿️" : "Pip is back on the board! 🐧");
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+const ACTIONS = {
+  feed: { change: { hunger: -35, happy: 8 }, pose: "happy", duration: 1200 },
+  play: { change: { happy: 18, energy: -12 }, pose: "trick", duration: 1300 },
+  nap: { change: { energy: 30, hunger: 5 }, pose: "sleep", duration: 2600, always: true },
 };
-refreshCharacterLabel();
 
-document.getElementById("feed").onclick = () => handleAction("feed");
-document.getElementById("play").onclick = () => handleAction("play");
-document.getElementById("nap").onclick = () => handleAction("nap");
+function handleAction(name) {
+  const action = ACTIONS[name];
+  for (const [key, delta] of Object.entries(action.change)) stats[key] += delta;
+  renderStats();
+  say(character.lines[name]);
+  // The Mechanic stays focused on the banana and doesn't stop for feed/play animations.
+  if (action.always || !character.hasBanana) setPose(action.pose, action.duration);
+}
 
-pet.onclick = () => {
+function onPetClick() {
   if (suppressPetClick) { suppressPetClick = false; return; }
-  stats.happy = Math.min(100, stats.happy + 3);
-  update();
-  if (selectedCharacter === "mechanic") {
-    say("BANANA TIME! 🍌");
+  stats.happy += 3;
+  renderStats();
+  const lines = character.lines.click;
+  say(lines[Math.floor(Math.random() * lines.length)]);
+  if (character.hasBanana) {
     banana.classList.remove("banana-grabbed");
-    void banana.offsetWidth;
+    void banana.offsetWidth; // restart the CSS animation
     banana.classList.add("banana-grabbed");
     setTimeout(() => banana.classList.remove("banana-grabbed"), 650);
-    animate("jump", 720);
+    setPose("jump", 720);
   } else {
-    const greetings = selectedCharacter === "shredasaurus" ? ["Too cool. 😎", "ROAR means hello!", "Watch this trick!", "Tiny arms, BIG style."] : selectedCharacter === "squeaks" ? ["Tail-surf time!", "Hang ten! 🐿️", "Squeak squeak!", "Look at my tail!"] : ["Boop!", "What's up?", "Skate or die!", "🐧"];
-    say(greetings[Math.floor(Math.random() * greetings.length)]);
-    animate("jump", 650);
+    setPose("jump", 650);
   }
+}
+
+function petTitle() {
+  if (desktopMode) return `Drag ${character.name} around your desktop · Toggle Desktop Mode to show controls`;
+  return character.hasBanana ? "Click to jump for the banana!" : `Click ${character.name}!`;
+}
+
+function selectCharacter(id, { greet = true } = {}) {
+  characterId = id;
+  character = CHARACTERS[id];
+  storage.set("selected-pet", id);
+  stats = loadStats(id);
+  state.direction = 1;
+  layoutCharacter();
+  centerPet();
+  setPose(restingPose());
+  pet.classList.toggle("mechanic", id === "mechanic");
+  pet.classList.toggle("squeaks", id === "squeaks");
+  banana.hidden = !character.hasBanana;
+  $("brand-name").textContent = character.name.toUpperCase();
+  const next = CHARACTERS[CHARACTER_ORDER[(CHARACTER_ORDER.indexOf(id) + 1) % CHARACTER_ORDER.length]];
+  switchCharacterButton.textContent = "Switch Pet ↻";
+  switchCharacterButton.title = "Switch to " + next.name;
+  pet.title = petTitle();
+  renderStats();
+  if (greet) say(character.lines.hello);
+}
+
+// ---------------------------------------------------------------------------
+// Wiring
+// ---------------------------------------------------------------------------
+switchCharacterButton.onclick = () => {
+  const next = CHARACTER_ORDER[(CHARACTER_ORDER.indexOf(characterId) + 1) % CHARACTER_ORDER.length];
+  selectCharacter(next);
 };
+for (const name of Object.keys(ACTIONS)) $(name).onclick = () => handleAction(name);
+pet.onclick = onPetClick;
 pet.onkeydown = (event) => {
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
@@ -237,84 +317,73 @@ pet.onkeydown = (event) => {
   }
 };
 
-const desktopOnly = Boolean(window.petDesktop);
-if (!desktopOnly) {
-  document.getElementById("close").hidden = true;
+if (!window.petDesktop) {
+  // Browser demo: there is no native window to close, minimize or drag.
+  $("close").hidden = true;
+  $("minimize").hidden = true;
+  dragHandle.style.cursor = "default";
   document.querySelector("footer").textContent = "Click your pet to interact · Progress saves automatically";
 }
-document.getElementById("close").onclick = () => window.petDesktop?.close();
-document.getElementById("minimize").onclick = () => window.petDesktop?.minimize();
-document.getElementById("raise-pip").onclick = () => adjustPipPosition(-2);
-document.getElementById("lower-pip").onclick = () => adjustPipPosition(2);
-document.getElementById("reset-pip").onclick = () => {
-  pipVerticalOffset = 0;
-  localStorage.setItem(positionKey, "0");
-  applyPipPosition();
-};
-applyPipPosition();
+$("close").onclick = () => window.petDesktop?.close();
+$("minimize").onclick = () => window.petDesktop?.minimize();
 
+// Window dragging: by the title bar in Pet Mode, by the pet itself in Desktop Mode.
 let dragging = false;
+let petDragging = false;
+let suppressPetClick = false;
 let lastX = 0;
 let lastY = 0;
-const handle = document.getElementById("drag-handle");
-handle.addEventListener("mousedown", (event) => {
+function beginDrag(event) { dragging = true; lastX = event.screenX; lastY = event.screenY; }
+dragHandle.addEventListener("mousedown", (event) => {
   if (event.target.closest("button")) return;
-  dragging = true;
-  lastX = event.screenX;
-  lastY = event.screenY;
+  beginDrag(event);
+});
+pet.addEventListener("mousedown", (event) => {
+  if (!desktopMode || event.button !== 0) return;
+  petDragging = true;
+  suppressPetClick = false;
+  window.petDesktop?.beginDrag();
+  beginDrag(event);
 });
 window.addEventListener("mousemove", (event) => {
   if (!dragging) return;
   const dx = event.screenX - lastX;
   const dy = event.screenY - lastY;
-  if (petDragging && (dx !== 0 || dy !== 0)) suppressPetClick = true;
+  if (petDragging && (dx || dy)) suppressPetClick = true;
   window.petDesktop?.drag(dx, dy);
   lastX = event.screenX;
   lastY = event.screenY;
 });
-window.addEventListener("mouseup", () => { dragging = false; });
-
-setInterval(() => {
-  if (state.pose !== "sleep") {
-    stats.hunger = Math.min(100, stats.hunger + 0.35);
-    stats.happy = Math.max(0, stats.happy - 0.12);
-    stats.energy = Math.max(0, stats.energy - 0.08);
-  }
-  update();
-}, 60000);
-
-update();
-
-function applyDesktopMode(enabled) {
-  desktopMode = Boolean(enabled);
-  document.body.classList.toggle("desktop-mode", desktopMode);
-  if (desktopMode) { state.poseUntil = 0; setPose("skate"); } else { setPose("idle"); }
-  state.x = Math.max(0, scene.clientWidth / 2 - 58);
-  pet.style.left = state.x + "px";
-  handle.style.cursor = desktopMode ? "default" : "grab";
-  pet.style.cursor = desktopMode ? "grab" : "pointer";
-  pet.setAttribute("title", desktopMode
-    ? "Drag " + characterNames[selectedCharacter] + " around your desktop · Toggle Desktop Mode to show controls"
-    : selectedCharacter === "mechanic" ? "Click to jump for the banana!" : "Click " + characterNames[selectedCharacter] + "!");
-}
-window.petDesktop?.onDesktopMode(applyDesktopMode);
-window.petDesktop?.onDesktopDirection((direction) => { desktopDirection = direction; });
-
-let petDragging = false;
-let suppressPetClick = false;
-pet.addEventListener("mousedown", (event) => {
-  if (!document.body.classList.contains("desktop-mode") || event.button !== 0) return;
-  petDragging = true;
-  suppressPetClick = false;
-  window.petDesktop?.beginDrag();
-  dragging = true;
-  lastX = event.screenX;
-  lastY = event.screenY;
-});
 window.addEventListener("mouseup", () => {
+  dragging = false;
   if (petDragging) {
     petDragging = false;
-    dragging = false;
     window.petDesktop?.endDrag();
   }
 });
+
+window.petDesktop?.onDesktopMode((enabled) => {
+  desktopMode = enabled;
+  document.body.classList.toggle("desktop-mode", desktopMode);
+  state.poseUntil = 0;
+  setPose(desktopMode ? "skate" : restingPose());
+  centerPet();
+  dragHandle.style.cursor = desktopMode ? "default" : "grab";
+  pet.style.cursor = desktopMode ? "grab" : "pointer";
+  pet.title = petTitle();
+});
+window.petDesktop?.onDesktopDirection((direction) => { desktopDirection = direction; });
+
+// Stats slowly drift while the pet is awake.
+setInterval(() => {
+  if (state.pose !== "sleep") {
+    stats.hunger += 0.35;
+    stats.happy -= 0.12;
+    stats.energy -= 0.08;
+  }
+  renderStats();
+}, 60000);
+
+selectCharacter(characterId, { greet: false });
+say(speech.textContent);
+requestAnimationFrame(tick);

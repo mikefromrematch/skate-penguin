@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sprite Preview</title>
+<style>
+  body { margin: 0; padding: 12px; background: #fff8e8; font: 12px "Courier New", monospace; color: #26344f; }
+  h2 { margin: 14px 0 4px; font-size: 13px; }
+  .sheet { overflow-x: auto; max-width: 100%; background: linear-gradient(#d8f7fb 80%, #f8f5d7 80%); display: inline-block; border: 2px solid #314b80; }
+  .sheet img { display: block; height: 120px; image-rendering: pixelated; }
+  .anims { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .anim { text-align: center; }
+  .anim canvas { width: 128px; height: 120px; image-rendering: pixelated; background: linear-gradient(#d8f7fb 80%, #f8f5d7 80%); border: 1px solid #314b80; display: block; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const FW = 128, FH = 120;
+const ANIMS = { idle: [[0, 1, 2, 3], 450], skate: [[4, 5, 6, 7], 150], trick: [[8, 9, 10, 11], 170], jump: [[12], 1000], happy: [[13], 1000], sleep: [[14, 15], 600] };
+const root = document.getElementById("root");
+const players = [];
+for (const name of ["pip", "shredasaurus", "mechanic", "squeaks"]) {
+  const src = `../../src/assets/sprites/${name}.png?${Date.now()}`;
+  root.insertAdjacentHTML("beforeend", `<h2>${name}</h2><div class="sheet"><img src="${src}"></div><div class="anims" id="a-${name}"></div>`);
+  const img = new Image(); img.src = src;
+  for (const [anim, [frames, ms]] of Object.entries(ANIMS)) {
+    const c = document.createElement("canvas"); c.width = FW; c.height = FH;
+    const wrap = document.createElement("div"); wrap.className = "anim"; wrap.append(c, anim);
+    document.getElementById("a-" + name).append(wrap);
+    players.push({ ctx: c.getContext("2d"), img, frames, ms });
+  }
+}
+root.insertAdjacentHTML("beforeend", `<h2>banana</h2><img src="../../src/assets/sprites/banana.png?${Date.now()}" style="height:72px;image-rendering:pixelated;background:#d8f7fb">`);
+(function loop(now) {
+  for (const p of players) {
+    p.ctx.clearRect(0, 0, FW, FH);
+    const f = p.frames[Math.floor(now / p.ms) % p.frames.length];
+    if (p.img.complete) p.ctx.drawImage(p.img, f * FW, 0, FW, FH, 0, 0, FW, FH);
+  }
+  requestAnimationFrame(loop);
+})(0);
+</script>
+</body>
+</html>

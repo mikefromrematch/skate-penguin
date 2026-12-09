@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mockup Boxes</title>
+<style>
+  body { margin: 0; background: #888; font: 12px monospace; }
+  canvas { display: block; width: 100%; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Shows a mockup cut-out (checkerboard = transparent) with numbered blob boxes.
+// Usage: boxes.html?name=pip
+const name = new URLSearchParams(location.search).get("name") || "pip";
+const c = document.getElementById("c"), ctx = c.getContext("2d");
+Promise.all([
+  fetch(`.cache/${name}.json?${Date.now()}`).then(r => r.json()),
+  new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = `.cache/${name}-cutout.png?${Date.now()}`; }),
+]).then(([info, img]) => {
+  c.width = info.w; c.height = info.h;
+  for (let y = 0; y < info.h; y += 16) for (let x = 0; x < info.w; x += 16) {
+    ctx.fillStyle = ((x + y) / 16) % 2 ? "#cfcfcf" : "#efefef"; ctx.fillRect(x, y, 16, 16);
+  }
+  ctx.drawImage(img, 0, 0);
+  ctx.font = "bold 22px monospace";
+  info.boxes.forEach(([x0, y0, x1, y1], i) => {
+    ctx.strokeStyle = "#e0007a"; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.fillStyle = "#e0007a"; ctx.fillRect(x0, y0 - 22, 34, 22);
+    ctx.fillStyle = "#fff"; ctx.fillText(i, x0 + 2, y0 - 4);
+  });
+});
+</script>
+</body>
+</html>

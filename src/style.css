@@ -17,11 +17,13 @@ body { margin: 0; background: transparent; overflow: hidden; user-select: none; 
 .cloud:before { width:12px;height:12px;left:5px;top:-5px; }
 .cloud:after { width:14px;height:14px;right:4px;top:-7px; }
 .cloud-a { top:34px;left:22px; }.cloud-b { top:61px;right:52px;transform:scale(.7); }
-.pet-wrap { position:absolute; width:116px;height:160px; left:50%; top:12px; transform:translateX(-50%); z-index:2; cursor:pointer; transition:transform .15s; }
-.pet-wrap:hover { transform:translateX(-50%) scale(1.05); }
-canvas { width:96px;height:144px;image-rendering:pixelated;position:absolute;left:10px;top:5px; }
-.shadow { position:absolute;bottom:7px;left:26px;width:64px;height:8px;background:#8acbd5;opacity:.55; border-radius:50%; }
+/* Size and bottom offset are set per character by renderer.js. */
+.pet-wrap { position:absolute; left:0; bottom:0; z-index:2; cursor:pointer; transform-origin:50% 100%; transition:scale .15s; }
+.pet-wrap:hover { scale:1.05; }
+canvas { display:block; position:relative; z-index:1; image-rendering:pixelated; }
+.shadow { position:absolute; bottom:-3px; left:20%; width:60%; height:8px; background:#8acbd5; opacity:.55; border-radius:50%; }
 .ground { position:absolute;bottom:0;left:0;right:0;height:4px;background:#6eb5a6; }
+.speech[hidden] { display:none; }
 .speech { position:absolute;top:12px;left:12px;background:#fff;border:2px solid #314b80;border-radius:7px;padding:5px 6px;font-size:9px;z-index:3;max-width:100px; }
 .stats { padding:9px 12px 7px; display:grid;gap:6px;background:#fff8e8; }
 .stat label { display:flex;justify-content:space-between;font-size:9px;font-weight:bold;letter-spacing:.5px;margin-bottom:3px; }
@@ -33,14 +35,9 @@ canvas { width:96px;height:144px;image-rendering:pixelated;position:absolute;lef
 .actions button:active { transform:translateY(2px);box-shadow:none; }
 .actions span { font-size:13px;display:block;margin-bottom:2px; }
 footer { text-align:center;background:#fff8e8;padding:3px 0 8px;font-size:8px;color:#8791a6; }
-.pet-wrap.skating { animation:skate .55s steps(2,end) infinite; }
 .pet-wrap.jumping { animation:jump .45s ease-in-out 2; }
 .pet-wrap.sleeping { filter:saturate(.5); }
-@keyframes skate { 0%,100%{translate:-3px 0;rotate:-3deg}50%{translate:3px 0;rotate:3deg} }
 @keyframes jump { 0%,100%{translate:0 0}50%{translate:0 -22px} }
-.position-controls { position:absolute; z-index:4; right:9px; top:10px; display:flex; flex-direction:column; gap:4px; }
-.position-controls button { width:22px; height:20px; padding:0; border:1px solid #314b80; border-radius:4px; background:#fff8e8; color:#314b80; font: bold 11px "Courier New"; cursor:pointer; opacity:.9; }
-.position-controls button:hover { background:#fff; opacity:1; }
 
 /* Minimal transparent desktop companion mode. */
 body.desktop-mode, body.desktop-mode .pet-window { background: transparent; }
@@ -49,14 +46,12 @@ body.desktop-mode .topbar,
 body.desktop-mode .sun,
 body.desktop-mode .cloud,
 body.desktop-mode .speech,
-body.desktop-mode .position-controls,
 body.desktop-mode .ground,
 body.desktop-mode .stats,
 body.desktop-mode .actions,
 body.desktop-mode footer { display: none !important; }
 body.desktop-mode .scene { width: 150px; height: 150px; background: transparent; overflow: visible; }
-body.desktop-mode .pet-wrap { top: 8px !important; left: 17px !important; }
-body.desktop-mode .pet-wrap:hover { transform: translateX(0) scale(1.04); }
+body.desktop-mode .pet-wrap:hover { scale: 1.04; }
 body.desktop-mode .shadow { opacity: .28; }
 
 /* Companion selector */
@@ -65,7 +60,7 @@ body.desktop-mode .shadow { opacity: .28; }
 
 
 /* The Mechanic's banana chase */
-.banana { position:absolute; top:25px; left:70%; z-index:1; font-size:23px; line-height:1; filter:drop-shadow(1px 2px 0 #8a6a28); transition:left .12s linear, top .18s ease; animation:banana-float 1.1s ease-in-out infinite; pointer-events:none; }
+.banana { position:absolute; top:25px; left:70%; z-index:1; width:36px; height:36px; image-rendering:pixelated; transition:left .12s linear, top .18s ease; animation:banana-float 1.1s ease-in-out infinite; pointer-events:none; }
 .banana[hidden] { display:none; }
 .banana.banana-grabbed { animation:banana-grab .55s ease-in forwards; }
 @keyframes banana-float { 0%,100%{translate:0 0}50%{translate:0 -5px} }
@@ -75,11 +70,6 @@ body.desktop-mode .shadow { opacity: .28; }
 .pet-wrap.mechanic.jumping { animation: mechanic-hop .7s ease-out 1; }
 @keyframes mechanic-hop { 0%,100% { translate:0 0; } 42% { translate:0 -9px; } }
 
-/* The Mechanic glides smoothly: no rocking or vertical skate bob. */
-.pet-wrap.mechanic.skating { animation: none !important; }
 
 /* Squeaks: tail-surfing squirrel with a blue bandana. */
-.pet-wrap.squeaks canvas { height: 96px; top: 25px; }
-.pet-wrap.squeaks .shadow { bottom: 31px; width: 72px; left: 22px; }
-.pet-wrap.squeaks.skating { animation: none !important; }
 .pet-wrap.squeaks.jumping { animation: jump .48s ease-in-out 1; }

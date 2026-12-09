@@ -20,5 +20,18 @@ npm start
 - Local save using browser storage
 - Drag window by its title bar
 
+## Artwork
+The sprite sheets are cut straight from the artist mockups in `tools/sprites/reference/`
+by `tools/sprites/extract.py` (Python 3 on macOS, no extra packages):
+
+```sh
+python3 tools/sprites/extract.py analyze   # find every drawing in the mockups
+python3 tools/sprites/extract.py build     # write src/assets/sprites/*.png
+```
+
+To swap a frame, open `tools/sprites/boxes.html?name=pip` through a local web server to see
+each drawing's number, then edit `PICKS` in `extract.py`. `tools/sprites/preview.html` plays
+every animation.
+
 ## Planned
 Sprite-sheet animations, skate movement, sound, inventory, unlockables, packaged macOS app.
