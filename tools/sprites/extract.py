@@ -26,7 +26,7 @@ from pixel import Layer, write_png  # noqa: E402
 REF = os.path.join(HERE, "reference")
 CACHE = os.path.join(HERE, ".cache")
 OUT_DIR = os.path.join(HERE, "..", "..", "src", "assets", "sprites")
-NAMES = ["mechanic", "pip", "shredasaurus", "squeaks"]
+NAMES = ["mechanic", "pip", "shredasaurus", "squeaks", "embers"]
 
 
 def load(name):
@@ -126,6 +126,9 @@ PICKS = {
                      32, 33, 34, 26, 26, 36, 25, 35],
     "squeaks":      [5, 6, 2, 3, 7, 8, 9, 10, 25, 19, 20, 21, 20, (4, {"fit": True}), 2, 2,
                      2, 2, 3, 2, 2, (4, {"fit": True}), 20, 20],
+    # Embers's sheet has idle, skating and jump rows plus a hero drawing, like Squeaks's.
+    "embers":       [3, 4, 5, 6, 11, 12, 13, 14, 29, 30, 34, 35, 30, (7, {"fit": True}), 3, 3,
+                     3, 4, 5, 3, 3, (7, {"fit": True}), 30, 34],
 }
 # Board skins: (mockup, blob index, rotate). Shredasaurus's decks stand upright.
 BOARDS = {"lightning": ("pip", 50, False), "checker": ("pip", 51, False), "skull": ("pip", 52, False),
@@ -133,7 +136,7 @@ BOARDS = {"lightning": ("pip", 50, False), "checker": ("pip", 51, False), "skull
           "flame": ("shredasaurus", 37, True), "star": ("shredasaurus", 40, True)}
 # How to spot each pet's deck in its frames: hue range (degrees), saturation and
 # value ranges, and how far up from the bottom of the drawing to look (fraction of
-# its height). Squeaks surfs on his tail, so he has no deck.
+# its height). Squeaks and Embers have no deck.
 DECKS = {"pip": ((16, 42), (0.3, 0.7), (0.2, 0.95), 0.4),
          "shredasaurus": ((15, 34), (0.45, 0.78), (0.2, 0.8), 0.3),
          "mechanic": ((14, 42), (0.5, 0.82), (0.25, 1.0), 0.32)}
@@ -284,7 +287,7 @@ def build():
 
 # Characters whose head isn't the highest point (Squeaks's tail curls above it):
 # only look at the right-hand part of the drawing (they face right).
-HEAD_FROM_RIGHT = {"squeaks": 0.52}
+HEAD_FROM_RIGHT = {"squeaks": 0.52, "embers": 0.5}
 
 
 def head_anchor(frame, name):

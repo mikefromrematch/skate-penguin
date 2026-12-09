@@ -15,7 +15,7 @@ npm start
 ## Current prototype
 - Transparent, always-on-top desktop companion window
 - Pixel-art penguin drawn in canvas
-- Four companions: Pip, Shredasaurus, The Mechanic and Squeaks
+- Five companions: Pip, Shredasaurus, The Mechanic, Squeaks and Embers
 - Feed, play, and nap buttons
 - Hunger, happiness, and energy stats, which keep changing while the app is closed
 - Moods (hungry, sleepy, bored, sad, sick) with their own poses, lines and behaviour,
