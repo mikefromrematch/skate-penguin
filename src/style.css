@@ -92,15 +92,18 @@ body.desktop-mode .shadow { opacity: .28; }
 
 
 /* The Mechanic's banana chase */
-.banana { position:absolute; top:25px; left:70%; z-index:1; width:36px; height:36px; image-rendering:pixelated; transition:left .12s linear, top .18s ease; animation:banana-float 1.1s ease-in-out infinite; pointer-events:none; }
+.banana { position:absolute; top:34px; left:70%; z-index:1; width:36px; height:36px; image-rendering:pixelated; transition:left .12s linear, top .18s ease; animation:banana-float 1.1s ease-in-out infinite; pointer-events:none; }
 .banana[hidden] { display:none; }
-.banana.banana-grabbed { animation:banana-grab .55s ease-in forwards; }
+/* He jumps for it: it dodges up and away, or he catches it, or a new one drops in. */
+.banana.banana-dodge { animation:banana-dodge .65s ease-out; }
+.banana.banana-caught { transition:none; animation:banana-eat .45s ease-in forwards; }
+.banana.banana-drop { animation:banana-drop .65s cubic-bezier(.3,1.5,.6,1); }
+/* --away is +1 or -1: the banana always jerks away from the way he's facing. */
+@keyframes banana-dodge { 0%{translate:0 0;rotate:0deg} 30%{translate:calc(var(--away,1) * 12px) -22px;rotate:-25deg} 55%{translate:calc(var(--away,1) * 7px) -16px;rotate:15deg} 100%{translate:0 0;rotate:0deg} }
+@keyframes banana-eat { 0%{scale:1;opacity:1} 35%{scale:1.15} 100%{scale:.2;opacity:0;rotate:30deg} }
+@keyframes banana-drop { 0%{translate:0 -70px;opacity:0} 40%{opacity:1} 100%{translate:0 0;opacity:1} }
 @keyframes banana-float { 0%,100%{translate:0 0}50%{translate:0 -5px} }
-@keyframes banana-grab { 0%{scale:1;opacity:1}60%{scale:1.25;opacity:1}100%{scale:.4;opacity:0} }
 
-/* The Mechanic uses a small, occasional hop rather than the full-height double jump. */
-.pet-wrap.mechanic.jumping { animation: mechanic-hop .7s ease-out 1; }
-@keyframes mechanic-hop { 0%,100% { translate:0 0; } 42% { translate:0 -9px; } }
 
 
 /* Squeaks: tail-surfing squirrel with a blue bandana. */
