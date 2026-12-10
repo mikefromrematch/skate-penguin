@@ -45,6 +45,7 @@ const CHARACTERS = {
   mechanic: {
     ...SHEET,
     name: "The Mechanic",
+    frames: { ...FRAMES, reach: [16] },   // arm stretched up for the banana
     accessoryFit: { eyes: { y: 0.52, size: 0.75, dx: 4 }, ears: { size: 0.95, y: 0.4, dx: -6 } },
     sprite: "assets/sprites/mechanic.png",
     skateSpeed: 0.026,
@@ -252,6 +253,9 @@ const GAME = { seconds: 30, lives: 3, petX: 14, jumpSpeed: 0.39, gravity: 0.0012
 const SNACK_SPRITES = ["assets/sprites/acorn.png", "assets/sprites/banana.png"];
 const WIPEOUT_CHANCE = 1 / 7;   // chance a trick ends in a fall
 const POKES_TO_TICKLE = 5;       // clicks within 3s that make the pet jump in surprise
+// The Mechanic's banana grab: a jump timed so his raised hand nearly meets the banana.
+const GRAB = { ms: 820, peak: 0.42, height: 40, catchChance: 1 / 3, maxMisses: 3, respawnMs: 2600,
+               everyMs: [9000, 16000] };
 
 
 // ---------------------------------------------------------------------------
@@ -337,6 +341,10 @@ const state = {
   nextMoodLine: 0,
   wipeout: false,
   pokes: [],
+  grab: null,            // the Mechanic's jump in progress: { start, caught, reached }
+  misses: 0,             // banana misses in a row (he always gets it after a few)
+  nextGrab: 0,
+  bananaGone: false,
 };
 const game = { active: false };
 
@@ -789,7 +797,7 @@ function restingPose() {
 function setPose(pose, duration = 0) {
   state.pose = pose;
   state.poseUntil = duration ? Date.now() + duration : 0;
-  const isSkating = pose === "skate" || pose === "trick";
+  const isSkating = pose === "skate" || pose === "trick" || pose === "reach";
   // In Pet Mode the pet moves inside the scene; only Desktop Mode moves the native window.
   window.petDesktop?.setSkating(desktopMode && isSkating);
   pet.classList.toggle("sleeping", pose === "sleep");
@@ -806,7 +814,8 @@ function tick(now) {
   if (game.active) gameTick(elapsed, t);
   else lifeTick(elapsed, t);
 
-  if (character.hasBanana && !banana.hidden) {
+  if (state.grab) grabTick(t);
+  if (character.hasBanana && !banana.hidden && !state.bananaGone && !state.grab?.caught) {
     const bananaX = state.x + (state.direction > 0 ? petWidth() - 20 : -16);
     banana.style.left = Math.max(0, Math.min(scene.clientWidth - 25, bananaX)) + "px";
   }
@@ -841,7 +850,7 @@ function lifeTick(elapsed, t) {
   }
 
   // In Desktop Mode the whole window moves, so the pet stays put inside it.
-  if (!desktopMode && (state.pose === "skate" || state.pose === "trick")) {
+  if (!desktopMode && (state.pose === "skate" || state.pose === "trick" || state.pose === "reach")) {
     state.x += state.direction * elapsed * character.skateSpeed;
     const maxX = petMaxX();
     if (state.x >= maxX) { state.x = maxX; state.direction = -1; }
@@ -853,6 +862,12 @@ function lifeTick(elapsed, t) {
     }
   }
   if (desktopMode) state.x = petMaxX() / 2;
+
+  // Every so often the Mechanic has another go at the banana by himself.
+  if (character.hasBanana && state.pose === "skate" && !NO_TRICK_MOODS.includes(mood) && t >= state.nextGrab) {
+    if (state.nextGrab) startBananaGrab();
+    else state.nextGrab = t + GRAB.everyMs[0];
+  }
 
   // Grumble now and then while feeling low.
   if (mood !== "fine" && t > state.nextMoodLine && speech.hidden) {
@@ -889,6 +904,8 @@ function startGame() {
   });
   gameLayer.innerHTML = "";
   banana.hidden = true;   // the Mechanic's banana would look like a snack you can't catch
+  state.grab = null;
+  pet.style.translate = "";
   scene.classList.add("game-on");
   document.body.classList.add("playing");
   state.direction = 1;
@@ -1103,6 +1120,82 @@ function handleAction(name) {
   if (deserved) earnStar();
 }
 
+// ---------------------------------------------------------------------------
+// The Mechanic's banana grab. He jumps with his arm up; at the top the banana
+// either dodges out of reach or he snatches it, eats it, and a new one drops in.
+// ---------------------------------------------------------------------------
+function startBananaGrab() {
+  const t = Date.now();
+  state.nextGrab = t + GRAB.everyMs[0] + Math.random() * (GRAB.everyMs[1] - GRAB.everyMs[0]);
+  if (state.grab || state.bananaGone || banana.hidden || desktopMode || game.active) return;
+  const caught = state.misses >= GRAB.maxMisses || Math.random() < GRAB.catchChance;
+  state.grab = { start: t, caught, reached: false };
+  setPose("reach", GRAB.ms + 200);
+  sound("jump");
+}
+
+function grabTick(t) {
+  const g = state.grab;
+  const p = (t - g.start) / GRAB.ms;
+  // A smooth arc: up to the peak, then back down onto the board.
+  const y = p < 1 ? GRAB.height * Math.sin(Math.PI * p) : 0;
+  pet.style.translate = `0 ${-y.toFixed(1)}px`;
+  if (!g.reached && p >= GRAB.peak) {
+    g.reached = true;
+    if (g.caught) catchBanana();
+    else dodgeBanana();
+  }
+  if (p >= 1) {
+    pet.style.translate = "";
+    state.grab = null;
+    if (g.caught) {
+      setPose("celebrate", 1100);
+    } else {
+      setPose(restingPose());
+    }
+  }
+}
+
+function dodgeBanana() {
+  state.misses += 1;
+  banana.style.setProperty("--away", state.direction);
+  banana.classList.remove("banana-dodge");
+  void banana.offsetWidth;   // restart the animation
+  banana.classList.add("banana-dodge");
+  setTimeout(() => banana.classList.remove("banana-dodge"), 700);
+  if (Math.random() < 0.6) say(pick(["So close!", "Almost had it!", "Come back here! 🍌", "It moved!", "Next time... 😤"]), 1800);
+}
+
+function catchBanana() {
+  state.misses = 0;
+  state.bananaGone = true;
+  // Snap the banana into his raised hand (top front of the frame), then munch.
+  const facing = state.direction;
+  const handX = state.x + (facing > 0 ? 98 : character.frameWidth - 98) * character.scale - 18;
+  const sceneTop = pet.offsetTop - GRAB.height * Math.sin(Math.PI * GRAB.peak);
+  banana.style.left = handX + "px";
+  banana.style.top = sceneTop + 22 + "px";
+  banana.classList.add("banana-caught");
+  stats.happy = Math.min(100, stats.happy + 6);
+  renderStats();
+  sound("munch");
+  say(pick(["GOT IT! 🍌", "Banana secured.", "*munch munch* 🍌", "Mine at last!"]), 2000);
+  setTimeout(() => {
+    banana.hidden = true;
+    banana.classList.remove("banana-caught");
+    banana.style.top = "";
+  }, 450);
+  setTimeout(() => {
+    state.bananaGone = false;
+    if (!character.hasBanana || game.active) return;
+    banana.hidden = false;
+    banana.classList.remove("banana-drop");
+    void banana.offsetWidth;
+    banana.classList.add("banana-drop");
+    setTimeout(() => banana.classList.remove("banana-drop"), 700);
+  }, GRAB.respawnMs);
+}
+
 function onPetClick() {
   if (suppressPetClick) { suppressPetClick = false; return; }
   if (game.active) return;   // the scene's pointerdown already made it jump
@@ -1121,11 +1214,7 @@ function onPetClick() {
   const lines = character.lines.click;
   say(lines[Math.floor(Math.random() * lines.length)]);
   if (character.hasBanana) {
-    banana.classList.remove("banana-grabbed");
-    void banana.offsetWidth; // restart the CSS animation
-    banana.classList.add("banana-grabbed");
-    setTimeout(() => banana.classList.remove("banana-grabbed"), 650);
-    setPose("jump", 720);
+    startBananaGrab();
   } else {
     setPose("jump", 650);
   }
@@ -1146,6 +1235,9 @@ function selectCharacter(id, { greet = true } = {}) {
   layoutCharacter();
   centerPet();
   setPose(restingPose());
+  state.grab = null;
+  state.bananaGone = false;
+  pet.style.translate = "";
   pet.classList.toggle("mechanic", id === "mechanic");
   pet.classList.toggle("squeaks", id === "squeaks");
   banana.hidden = !character.hasBanana;
